@@ -1,0 +1,3425 @@
+Приложения FLUX Kontext
+В Replicate мы создали коллекцию моделей на базе FLUX Kontext [pro]. Все они могут использоваться в коммерческих целях.
+
+**** Доступные приложения ****
+
+********** 1. flux-kontext-apps/change-haircut ***************
+
+## Basic model info
+
+Model name: flux-kontext-apps/change-haircut
+Model description: Quickly change someone's hair style and hair color, powered by FLUX.1 Kontext [pro]
+
+
+## Model inputs
+
+- haircut (optional): The haircut to give them (string)
+- hair_color (optional): The color of the person's hair (string)
+- gender (optional): The gender of the person (string)
+- aspect_ratio (optional): Aspect ratio of the generated image. Use 'match_input_image' to match the aspect ratio of the input image. (string)
+- output_format (optional): Output format for the generated image (string)
+- seed (optional): Random seed. Set for reproducible generation (integer)
+- input_image (required): Image of the person's haircut you want to edit. Must be jpeg, png, gif, or webp. (string)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "string",
+  "title": "Output",
+  "format": "uri"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/264ecpbe31rmc0cq28jv1rzsg8)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "haircut": "Random",
+  "hair_color": "Random",
+  "input_image": "https://replicate.delivery/pbxt/N59ByLfdAQG73Kk5kxpVQ5OcN4cji8rYLuEBk4kVPYML9Fx2/0_1.webp",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/MfGIVaVyn2UEP6pCaDkjMDvPWMgGEt0N3g96yNwbnQmV8bYKA/tmpaz81d5ea.png"
+```
+
+
+### Example (https://replicate.com/p/qaa3qa5s7xrm80cq2ensj8k54g)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "haircut": "Random",
+  "hair_color": "Random",
+  "input_image": "https://replicate.delivery/pbxt/N5FhuujpZ8yVtXv5dv9ScDh50FQ96Rw3PQBo47ZztLsoMdfw/elsa.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/IeKOS372jdWyK6XU7yiMwCEtWueFYi2OacGKUOMhIs5UIehpA/tmpxcyq2k68.png"
+```
+
+
+### Example (https://replicate.com/p/4k7zmm8dy1rm80cq3esv5cj9jc)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "haircut": "Random",
+  "hair_color": "Random",
+  "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/A5b2eQuTxszpfEqJojdYBX5EnBYVC9DK3ND7YhGA9BWfBeFTB/tmpsgg9j588.png"
+```
+
+
+## Model readme
+
+> ## FLUX Kontext apps
+> 
+> Here at Replicate we've created a collection of models that are powered by FLUX Kontext [pro]. They can all be used commercially.
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Portrait series](https://replicate.com/flux-kontext-apps/portrait-series): Generate a series of portraits from a single image
+> - [Iconic locations](https://replicate.com/flux-kontext-apps/iconic-locations): Put yourself in front of famous landmarks
+> - [Multi Image](https://replicate.com/flux-kontext-apps/multi-image-kontext): An experimental FLUX Kontext model that can combine two input images
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Depth of Field](https://replicate.com/flux-kontext-apps/depth-of-field): Bring your subjects into focus
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+> 
+> ## About FLUX Kontext
+> 
+> FLUX.1 Kontext is a state-of-the-art image editing model from Black Forest Labs that allows you to edit images using text prompts. It's the best in class for text-guided image editing and offers superior results compared to other models like OpenAI's 4o/gpt-image-1.
+> 
+> ## Available Models
+> 
+> - **[FLUX.1 Kontext [pro]](https://replicate.com/black-forest-labs/flux-kontext-pro)**: State-of-the-art performance with high-quality outputs, great prompt following, and consistent results
+> - **[FLUX.1 Kontext [max]](https://replicate.com/black-forest-labs/flux-kontext-max)**: Premium model with maximum performance and improved typography generation
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+First you’ll need to ensure you have a Python environment setup:
+
+python -m venv .venv
+source .venv/bin/activate
+
+Copy
+Then install the replicate Python library:
+
+pip install replicate
+
+Copy
+In a main.py file, import replicate:
+
+import replicate
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve set up in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png"
+}
+
+output = replicate.run(
+    "flux-kontext-apps/change-haircut",
+    input=input
+)
+
+# To access the file URL:
+print(output.url())
+#=> "https://replicate.delivery/.../output.png"
+
+# To write the file to disk:
+with open("output.png", "wb") as file:
+    file.write(output.read())
+#=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will return a Prediction object that includes the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input, e.g. input_image. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+input_image = "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png";
+
+Copy
+This is useful if you already have a file hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a file object and the library will handle the upload for you:
+
+input_image = open("./path/to/my/input_image.png", "rb");
+
+Copy
+Option 3: Data URI
+Lastly, you can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb:
+
+import base64
+
+with open("./path/to/my/input_image.png", 'rb') as file:
+  data = base64.b64encode(file.read()).decode('utf-8')
+  input_image = f"data:application/octet-stream;base64,{data}"
+
+Copy
+Then pass the file as part of the input:
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": input_image
+}
+
+output = replicate.run(
+    "flux-kontext-apps/change-haircut",
+    input=input
+)
+
+# To access the file URL:
+print(output.url())
+#=> "https://replicate.delivery/.../output.png"
+
+# To write the file to disk:
+with open("output.png", "wb") as file:
+    file.write(output.read())
+#=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the prediction.reload() method update the prediction to it's latest state.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses AIOHTTP, a basic webserver built on top of Python’s asyncio library, but this pattern will apply to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start" , "output" ”logs” and "completed".
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png"
+}
+
+callback_url = "https://my.app/webhooks/replicate"
+replicate.predictions.create(
+  model="flux-kontext-apps/change-haircut",
+  input=input,
+  webhook=callback_url,
+  webhook_events_filter=["completed"]
+)
+
+# The server will now handle the event and log:
+#=> Prediction(id='z3wbih3bs64of7lmykbk7tsdf4', ...)
+
+Copy
+The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+From a security perspective it is also possible to verify that the webhook came from Replicate, check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() function, which return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+import replicate
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png"
+}
+
+prediction = replicate.predictions.create(
+  model="flux-kontext-apps/change-haircut",
+  input=input
+)
+#=> Prediction(id='z3wbih3bs64of7lmykbk7tsdf4', ...)
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use prediction.cancel() method to call the predictions.cancel endpoint.
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png"
+}
+
+prediction = replicate.predictions.create(
+  model="flux-kontext-apps/change-haircut",
+  input=input
+)
+
+prediction.cancel()
+
+Copy
+Async Python methods
+asyncio is a module built into Python's standard library for writing concurrent code using the async/await syntax.
+
+Replicate's Python client has support for asyncio. Each of the methods has an async equivalent prefixed with async_<name>.
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png"
+}
+
+prediction = replicate.predictions.create(
+  model="flux-kontext-apps/change-haircut",
+  input=input
+)
+
+prediction = await replicate.predictions.async_create(
+  model="flux-kontext-apps/change-haircut",
+  input=input
+)
+
+Input schema
+Table
+JSON
+{
+  "type": "object",
+  "title": "Input",
+  "required": [
+    "input_image"
+  ],
+  "properties": {
+    "seed": {
+      "type": "integer",
+      "title": "Seed",
+      "nullable": true,
+      "description": "Random seed. Set for reproducible generation"
+    },
+    "gender": {
+      "enum": [
+        "none",
+        "male",
+        "female"
+      ],
+      "type": "string",
+      "title": "gender",
+      "description": "The gender of the person",
+      "default": "none",
+      "x-order": 3
+    },
+    "haircut": {
+      "enum": [
+        "No change",
+        "Random",
+        "Straight",
+        "Wavy",
+        "Curly",
+        "Bob",
+        "Pixie Cut",
+        "Layered",
+        "Messy Bun",
+        "High Ponytail",
+        "Low Ponytail",
+        "Braided Ponytail",
+        "French Braid",
+        "Dutch Braid",
+        "Fishtail Braid",
+        "Space Buns",
+        "Top Knot",
+        "Undercut",
+        "Mohawk",
+        "Crew Cut",
+        "Faux Hawk",
+        "Slicked Back",
+        "Side-Parted",
+        "Center-Parted",
+        "Blunt Bangs",
+        "Side-Swept Bangs",
+        "Shag",
+        "Lob",
+        "Angled Bob",
+        "A-Line Bob",
+        "Asymmetrical Bob",
+        "Graduated Bob",
+        "Inverted Bob",
+        "Layered Shag",
+        "Choppy Layers",
+        "Razor Cut",
+        "Perm",
+        "Ombré",
+        "Straightened",
+        "Soft Waves",
+        "Glamorous Waves",
+        "Hollywood Waves",
+        "Finger Waves",
+        "Tousled",
+        "Feathered",
+        "Pageboy",
+        "Pigtails",
+        "Pin Curls",
+        "Rollerset",
+        "Twist Out",
+        "Bantu Knots",
+        "Dreadlocks",
+        "Cornrows",
+        "Box Braids",
+        "Crochet Braids",
+        "Double Dutch Braids",
+        "French Fishtail Braid",
+        "Waterfall Braid",
+        "Rope Braid",
+        "Heart Braid",
+        "Halo Braid",
+        "Crown Braid",
+        "Braided Crown",
+        "Bubble Braid",
+        "Bubble Ponytail",
+        "Ballerina Braids",
+        "Milkmaid Braids",
+        "Bohemian Braids",
+        "Flat Twist",
+        "Crown Twist",
+        "Twisted Bun",
+        "Twisted Half-Updo",
+        "Twist and Pin Updo",
+        "Chignon",
+        "Simple Chignon",
+        "Messy Chignon",
+        "French Twist",
+        "French Twist Updo",
+        "French Roll",
+        "Updo",
+        "Messy Updo",
+        "Knotted Updo",
+        "Ballerina Bun",
+        "Banana Clip Updo",
+        "Beehive",
+        "Bouffant",
+        "Hair Bow",
+        "Half-Up Top Knot",
+        "Half-Up, Half-Down",
+        "Messy Bun with a Headband",
+        "Messy Bun with a Scarf",
+        "Messy Fishtail Braid",
+        "Sideswept Pixie",
+        "Mohawk Fade",
+        "Zig-Zag Part",
+        "Victory Rolls"
+      ],
+      "type": "string",
+      "title": "haircut",
+      "description": "The haircut to give them",
+      "default": "No change",
+      "x-order": 1
+    },
+    "hair_color": {
+      "enum": [
+        "No change",
+        "Random",
+        "Blonde",
+        "Brunette",
+        "Black",
+        "Dark Brown",
+        "Medium Brown",
+        "Light Brown",
+        "Auburn",
+        "Copper",
+        "Red",
+        "Strawberry Blonde",
+        "Platinum Blonde",
+        "Silver",
+        "White",
+        "Blue",
+        "Purple",
+        "Pink",
+        "Green",
+        "Blue-Black",
+        "Golden Blonde",
+        "Honey Blonde",
+        "Caramel",
+        "Chestnut",
+        "Mahogany",
+        "Burgundy",
+        "Jet Black",
+        "Ash Brown",
+        "Ash Blonde",
+        "Titanium",
+        "Rose Gold"
+      ],
+      "type": "string",
+      "title": "hair_color",
+      "description": "The color of the person's hair",
+      "default": "No change",
+      "x-order": 2
+    },
+    "input_image": {
+      "type": "string",
+      "title": "Input Image",
+      "format": "uri",
+      "description": "Image of the person's haircut you want to edit. Must be jpeg, png, gif, or webp."
+    },
+    "aspect_ratio": {
+      "enum": [
+        "match_input_image",
+        "1:1",
+        "16:9",
+        "9:16",
+        "4:3",
+        "3:4",
+        "3:2",
+        "2:3",
+        "4:5",
+        "5:4",
+        "21:9",
+        "9:21",
+        "2:1",
+        "1:2"
+      ],
+      "type": "string",
+      "title": "aspect_ratio",
+      "description": "Aspect ratio of the generated image. Use 'match_input_image' to match the aspect ratio of the input image.",
+      "default": "match_input_image",
+      "x-order": 4
+    },
+    "output_format": {
+      "enum": [
+        "jpg",
+        "png"
+      ],
+      "type": "string",
+      "title": "output_format",
+      "description": "Output format for the generated image",
+      "default": "png",
+      "x-order": 6
+    },
+    "safety_tolerance": {
+      "type": "integer",
+      "title": "Safety Tolerance",
+      "default": 2,
+      "maximum": 2,
+      "minimum": 0,
+      "description": "Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed."
+    }
+  }
+}
+
+Copy
+Output schema
+Table
+JSON
+Type
+uri
+
+Create a prediction
+
+predictions.create
+Headers
+Prefer
+string
+Leave the request open and wait for the model to finish generating output. Set to wait=n where n is a number of seconds between 1 and 60.
+
+See https://replicate.com/docs/topics/predictions/create-a-prediction#sync-mode for more information.
+
+Show less
+Cancel-After
+string
+The maximum time the prediction can run before it is automatically canceled. The lifetime is measured from when the prediction is created.
+
+The duration can be specified as string with an optional unit suffix:
+
+s for seconds (e.g., 30s, 90s)
+m for minutes (e.g., 5m, 15m)
+h for hours (e.g., 1h, 2h30m)
+defaults to seconds if no unit suffix is provided (e.g. 30 is the same as 30s)
+You can combine units for more precision (e.g., 1h30m45s).
+
+The minimum allowed duration is 5 seconds.
+
+Show more
+Request body
+input
+object
+Required
+The model's input as a JSON object. The input schema depends on what model you are running. To see the available inputs, click the "API" tab on the model you are running or get the model version and look at its openapi_schema property. For example, stability-ai/sdxl takes prompt as an input.
+
+Files should be passed as HTTP URLs or data URLs.
+
+Use an HTTP URL when:
+
+you have a large file > 256kb
+you want to be able to use the file multiple times
+you want your prediction metadata to be associable with your input files
+Use a data URL when:
+
+you have a small file <= 256kb
+you don't want to upload and host the file somewhere
+you don't need to use the file again (Replicate will not store it)
+Show less
+webhook
+string
+An HTTPS URL for receiving a webhook when the prediction has new output. The webhook will be a POST request where the request body is the same as the response body of the get prediction operation. If there are network problems, we will retry the webhook a few times, so make sure it can be safely called more than once. Replicate will not follow redirects when sending webhook requests to your service, so be sure to specify a URL that will resolve without redirecting.
+
+Show less
+webhook_events_filter
+array
+By default, we will send requests to your webhook URL whenever there are new outputs or the prediction has finished. You can change which events trigger webhook requests by specifying webhook_events_filter in the prediction request:
+
+start: immediately on prediction start
+output: each time a prediction generates an output (note that predictions can generate multiple outputs)
+logs: each time log output is generated by a prediction
+completed: when the prediction reaches a terminal state (succeeded/canceled/failed)
+For example, if you only wanted requests to be sent at the start and end of the prediction, you would provide:
+
+{
+  "version": "5c7d5dc6dd8bf75c1acaa8565735e7986bc5b66206b55cca93cb72c9bf15ccaa",
+  "input": {
+    "text": "Alice"
+  },
+  "webhook": "https://example.com/my-webhook",
+  "webhook_events_filter": ["start", "completed"]
+}
+Requests for event types output and logs will be sent at most once every 500ms. If you request start and completed webhooks, then they'll always be sent regardless of throttling.
+
+Show less
+Examples
+
+Create
+Create a prediction and get the output
+
+
+Webhooks
+
+import replicate
+
+input = {
+    "haircut": "Random",
+    "hair_color": "Random",
+    "input_image": "https://replicate.delivery/pbxt/N5o15ynZVT5jiV825Y4DdB1sBV0xR3kdGq6Wf44dY98brb7o/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png"
+}
+
+output = replicate.run(
+    "flux-kontext-apps/change-haircut",
+    input=input
+)
+
+# To access the file URL:
+print(output.url())
+#=> "https://replicate.delivery/.../output.png"
+
+# To write the file to disk:
+with open("output.png", "wb") as file:
+    file.write(output.read())
+#=> output.png written to disk
+
+Get a prediction
+
+predictions.get
+Input parameters
+prediction_id
+string
+Required
+The ID of the prediction to get.
+Examples
+
+Get
+Get the latest version of a prediction by id
+
+Make a request
+/predictions/{prediction_id}
+import replicate
+
+prediction = replicate.predictions.get(prediction_id)
+print(prediction)
+#=> Prediction(id="xyz...", status="successful", ... )
+
+Cancel a prediction
+
+predictions.cancel
+Input parameters
+prediction_id
+string
+Required
+The ID of the prediction to cancel.
+Examples
+
+Cancel
+Cancel an in progress prediction
+
+import replicate
+
+prediction = replicate.predictions.get(prediction_id)
+prediction.cancel()
+print(prediction)
+#=> Prediction(id="xyz...", status="canceled", ... )
+
+List predictions
+
+predictions.list
+Examples
+
+List
+List the first page of your predictions
+
+
+Paginate
+
+import replicate
+
+predictions = replicate.predictions.list()
+print(predictions.results)
+#=> [Prediction(id="xyz...", status="successful", ... ), Prediction(id="abc...", status="successful", ... )]
+
+
+********** 2. flux-kontext-apps/portrait-series ***************
+
+## Basic model info
+
+Model name: flux-kontext-apps/portrait-series
+Model description: Create a series of portrait photos from a single image
+
+
+## Model inputs
+
+- background (optional): The background of the photo (string)
+- output_format (optional): Output format for the generated image (string)
+- num_images (optional): The number of poses to generate (integer)
+- input_image (required): Image of the person to create a series of photos for. Must be jpeg, png, gif, or webp. (string)
+- randomize_images (optional): Whether to randomize the poses (boolean)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "array",
+  "items": {
+    "type": "string",
+    "format": "uri"
+  },
+  "title": "Output"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/82starwxxhrme0cq2cnr8qr468)
+
+#### Input
+
+```json
+{
+  "background": "black",
+  "num_images": 13,
+  "input_image": "https://replicate.delivery/pbxt/N5DZJkCEuP5rWGtu8XcfyZj9sXzm4W3OXOSfdJnj9NmlirP2/mona-lisa.png",
+  "randomize_images": true
+}
+```
+
+#### Output
+
+```json
+[
+  "https://replicate.delivery/xezq/aEGdLCUksRb6MxNwEq8If0pabporqCRjRalIpaf6QVrLF8wUA/tmp27lath6p.png",
+  "https://replicate.delivery/xezq/SxqFUe728fuezoIFEcFHWYf7Zb43KN4Xsovv23QKzvXtUwDTB/tmpyigycvvl.png",
+  "https://replicate.delivery/xezq/Q7XDAToouAKONBbTdGFmsLO0Dw6ygxFEwcvELeeKTAQLF8wUA/tmp6kma458r.png",
+  "https://replicate.delivery/xezq/mpTzflspDLWdKSCC1cgW3nSI9z0ELncXA82nBQiXXZ5lCewUA/tmpwc_lidms.png",
+  "https://replicate.delivery/xezq/eRVfn90CgAmdg0a6LpgPw5bYx4Cpf8eJFXj8OFdPcHRuUwDTB/tmptczdxx21.png",
+  "https://replicate.delivery/xezq/JpDGO2IS2o7iEtbK2dO40rRpwEF4RBKqkd0tEe1ba12lCewUA/tmpfba7q94s.png",
+  "https://replicate.delivery/xezq/tQsTiPHwIE4QLdx9dogFSJOeCcfRA2peHy1bJH97vHmWK4hpA/tmpr8w2yjyv.png",
+  "https://replicate.delivery/xezq/qGCoegH9wsWeHEXmxtkINYYy4daxfzS8xJBzK0CNhfhuUwDTB/tmp8o8oxiyv.png",
+  "https://replicate.delivery/xezq/PgrfRskOg6SqZ61S41RilKL5omnTpgCzNdcBSfxfoI4XK4hpA/tmpeoi83otz.png",
+  "https://replicate.delivery/xezq/8QenrvxKACWFQifMiYQgATSvlssqTQde5ZjIwQXILGcXK4hpA/tmpoyg7u7af.png",
+  "https://replicate.delivery/xezq/YdMOoi3wNrbHBFEdWdChqOfrireyZ1JaKgm8eXIfCsdvUwDTB/tmpv4q7w7yv.png",
+  "https://replicate.delivery/xezq/xNkOXVm4eVWwcioeREq09gTqw6lDvCrTNbGHv6BTwNtLF8wUA/tmpts2s2qwu.png",
+  "https://replicate.delivery/xezq/1neVe5dl2VjcE0dzA0LaGnX3QsPkaNmH9WBhUARf00CWK4hpA/tmpjn_j9alz.png"
+]
+```
+
+
+### Example (https://replicate.com/p/ec40ags8x9rm80cq2cpsrb0z9g)
+
+#### Input
+
+```json
+{
+  "background": "white",
+  "num_images": 13,
+  "input_image": "https://replicate.delivery/pbxt/N5Dav8Ccnd1nwStoIO0cyrbnnbJxBbn3ONHvO4NAexRFE3fX/0_3-1.webp",
+  "randomize_images": true
+}
+```
+
+#### Output
+
+```json
+[
+  "https://replicate.delivery/xezq/9HtJKfbYh62gLi8JbFq1PeygEdtyBnw5InD0YbcCq2EwG8wUA/tmpjvaan63b.png",
+  "https://replicate.delivery/xezq/3rrWysCeCDQ3X6ctJDeJVgDrbJQupGCyIlLkuNF1jBWwG8wUA/tmpddjrf52z.png",
+  "https://replicate.delivery/xezq/MBqVRj0rHl5fOChRpI6Z8fh9mKhqrT789KkUdAhsHzjwG8wUA/tmp46buc_kh.png",
+  "https://replicate.delivery/xezq/M7ucrTJgZ67pClzQTZUemhdGIW6pcHLqTAmQcV6lxuJYDewUA/tmp64s8p8tx.png",
+  "https://replicate.delivery/xezq/M2PQS3pgWI7HGVNksI2MvERS7di4d7ENk0jvuFTMtKCsBPMF/tmpuj8r3ive.png",
+  "https://replicate.delivery/xezq/FqN5mtokmxouPNnKlvzENRNcWQCXh19ioiFtY0jUckLsBPMF/tmp5danfm4q.png",
+  "https://replicate.delivery/xezq/caAR4XFMQezoOqUwJeufa2jOEoyTSSJlnsuHrPJcA8mhN4hpA/tmpu_0a1hnd.png",
+  "https://replicate.delivery/xezq/62iaPMIIYkJFO9qCFhPsCH1DwpfUR4WkO6qR3NvG0IUYDewUA/tmpezjh67xf.png",
+  "https://replicate.delivery/xezq/5ffkhYHGHnu9F0Z6LBeYMlgG98Pf9WkHzJVSjpNVPegF2gHmC/tmp2ofi67mc.png",
+  "https://replicate.delivery/xezq/nntP9W2Vz64vBpUnqherhe3htXwA4KIr7PPDHDGM3mywG8wUA/tmp3dv23nag.png",
+  "https://replicate.delivery/xezq/uFvvrfNgEuT1SKGHeo8gm1OwTBgfMr95rjAXYlxeYBoCbwDTB/tmp51e9gd1q.png",
+  "https://replicate.delivery/xezq/8K0fzL4SZ213M6r2pqUeq0FpuAr9JiMRY0i6dKhc1cSwG8wUA/tmpsrfp9q2s.png",
+  "https://replicate.delivery/xezq/QIb8sX0CFcJsPBB5LNOaOdBwcHJVNKJ7EkTsCzzIisIsBPMF/tmpit_zzldr.png"
+]
+```
+
+
+### Example (https://replicate.com/p/e35v2nzrbhrm80cq2cmtp2nsyr)
+
+#### Input
+
+```json
+{
+  "background": "black",
+  "num_images": 13,
+  "input_image": "https://replicate.delivery/pbxt/N5DXcBZiATNE0n0Wu7ghgVh5i7VoNzzfYtyGoNdbKYnZic7L/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png",
+  "randomize_images": true
+}
+```
+
+#### Output
+
+```json
+[
+  "https://replicate.delivery/xezq/q4XZRfXey5gelpzjw4hn4vOe5fVLZSltMWwPnvsC6rjJcgHmC/tmpcj600j35.png",
+  "https://replicate.delivery/xezq/OKWfR6jlQwzekkSsfQOppX55O3vaNv6xZ4qY6RfHjwQHOwDTB/tmp9p3v3brc.png",
+  "https://replicate.delivery/xezq/851Nz3fJzjyPB6zMpV2d2IPk016I6Sc1fiwBe8M95SZDH4hpA/tmp6ujoauxu.png",
+  "https://replicate.delivery/xezq/ea82c5sHQJS4AKOUScLxrXIS7PTNeiCJJvHl7atHLZ5hD8wUA/tmpc64f9ioz.png",
+  "https://replicate.delivery/xezq/vupbeXCmqmWaIalRVtPbilRtjGfH6cZ7pge7KsxFYEhDH4hpA/tmpd1wq503g.png",
+  "https://replicate.delivery/xezq/YSMIZMYt8e1AGCp3kfruzf5pvq75if5QoB3L9HfcHt4LcgHmC/tmpx8rf31v2.png",
+  "https://replicate.delivery/xezq/WObGZp2Y1N4XLxNOtl9dmPbyc9DoEZdj5KNzc9d9ATY4APMF/tmpm5158btm.png",
+  "https://replicate.delivery/xezq/Kj0oSnOCoX59Nhb39PsofFbeXRzCnijm01Mev2AQiJlDH4hpA/tmpnucmiqqf.png",
+  "https://replicate.delivery/xezq/DmVu3ffatPnEok7JmMgHb7WUu5K9bujJdepT3EieyaVFOwDTB/tmpqt982r_e.png",
+  "https://replicate.delivery/xezq/N53gjg9CmO5sHxAyli047Z933Ufq39PYQnbx2Zlvrf5hD8wUA/tmp16ffikxv.png",
+  "https://replicate.delivery/xezq/Uan4GFIwgdppI1nMU9AdEViKBXseRe4e4yegRxKLiguGOwDTB/tmppz2pz0pf.png",
+  "https://replicate.delivery/xezq/6DZkEvkQYyJwPpoAs8kccfigTIZxTFbBfBjcerHLAfNGOwDTB/tmpvpp_y5ly.png",
+  "https://replicate.delivery/xezq/VYMR2ELN8cYfQKVaoJs9N6mz67zHrYPUqhAiqWCDe65hD8wUA/tmpbtt14n8g.png"
+]
+```
+
+
+### Example (https://replicate.com/p/tt111kv6jdrme0cq2esvv61n7m)
+
+#### Input
+
+```json
+{
+  "background": "black",
+  "num_images": 4,
+  "input_image": "https://replicate.delivery/xezq/YevCNziLpNQHGaEkqsmjuMfFcEX2gnmfKmuh3hRz4qKCU8hpA/tmpglusgsda.png",
+  "randomize_images": true
+}
+```
+
+#### Output
+
+```json
+[
+  "https://replicate.delivery/xezq/OcAVg61yzRK2ABb44sanZ8C5UJroOwyaiQrrTDliPeSGIfwUA/tmp7glcmr5g.png",
+  "https://replicate.delivery/xezq/yE52QYXvBHIhDVPUXRIBkAuH1YiCASSA6OZiYPyko5BDkPMF/tmpgc76dpkb.png",
+  "https://replicate.delivery/xezq/eIgZpO5XatVIUq0Mxvpvfgc16xBJQFUy5NkH0UfsDnUYg8hpA/tmp4ebxzu7_.png",
+  "https://replicate.delivery/xezq/XjLrbaIQfFUoJKB5gRaYcSetZ5ga8B0NrehefzVQZEMnByHmC/tmpqmz5vy8q.png"
+]
+```
+
+
+## Model readme
+
+> ## FLUX Kontext apps
+> 
+> Here at Replicate we've created a collection of models that are powered by FLUX Kontext [pro]. They can all be used commercially.
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Iconic locations](https://replicate.com/flux-kontext-apps/iconic-locations): Put yourself in front of famous landmarks
+> - [Multi Image](https://replicate.com/flux-kontext-apps/multi-image-kontext): An experimental FLUX Kontext model that can combine two input images
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Depth of Field](https://replicate.com/flux-kontext-apps/depth-of-field): Bring your subjects into focus
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+> 
+> ## About FLUX Kontext
+> 
+> FLUX.1 Kontext is a state-of-the-art image editing model from Black Forest Labs that allows you to edit images using text prompts. It's the best in class for text-guided image editing and offers superior results compared to other models like OpenAI's 4o/gpt-image-1.
+> 
+> ## Available Models
+> 
+> - **[FLUX.1 Kontext [pro]](https://replicate.com/black-forest-labs/flux-kontext-pro)**: State-of-the-art performance with high-quality outputs, great prompt following, and consistent results
+> - **[FLUX.1 Kontext [max]](https://replicate.com/black-forest-labs/flux-kontext-max)**: Premium model with maximum performance and improved typography generation
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    background: "black",
+    num_images: 13,
+    input_image: "https://replicate.delivery/pbxt/N5DXcBZiATNE0n0Wu7ghgVh5i7VoNzzfYtyGoNdbKYnZic7L/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png",
+    randomize_images: true
+};
+
+const output = await replicate.run("flux-kontext-apps/portrait-series", { input });
+
+// To access the file URLs:
+console.log(output[0].url());
+//=> "https://replicate.delivery/.../output_0.png"
+
+// To write the files to disk:
+for (const [index, item] of Object.entries(output)) {
+  await writeFile(`output_${index}.png`, item);
+}
+//=> output_0.png, output_1.png, output_2.png, output_3.png, o...
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image = "https://replicate.delivery/pbxt/N5DXcBZiATNE0n0Wu7ghgVh5i7VoNzzfYtyGoNdbKYnZic7L/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image = await readFile("./path/to/my/input_image.png");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image.png")).toString("base64");
+const input_image = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image as part of the input:
+
+const input = {
+    background: "black",
+    num_images: 13,
+    input_image: input_image,
+    randomize_images: true
+};
+
+const output = await replicate.run("flux-kontext-apps/portrait-series", { input });
+
+// To access the file URLs:
+console.log(output[0].url());
+//=> "https://replicate.delivery/.../output_0.png"
+
+// To write the files to disk:
+for (const [index, item] of Object.entries(output)) {
+  await writeFile(`output_${index}.png`, item);
+}
+//=> output_0.png, output_1.png, output_2.png, output_3.png, o...
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    background: "black",
+    num_images: 13,
+    input_image: "https://replicate.delivery/pbxt/N5DXcBZiATNE0n0Wu7ghgVh5i7VoNzzfYtyGoNdbKYnZic7L/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png",
+    randomize_images: true
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/portrait-series",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    background: "black",
+    num_images: 13,
+    input_image: "https://replicate.delivery/pbxt/N5DXcBZiATNE0n0Wu7ghgVh5i7VoNzzfYtyGoNdbKYnZic7L/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png",
+    randomize_images: true
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/portrait-series",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
+Copy
+Some services may be impacted
+
+********** 3. flux-kontext-apps/iconic-locations ***************
+
+Iconic Locations ✈️🗼🏛️
+Ever wanted to pose in front of the Eiffel Tower, Times Square, or the Taj Mahal? Now you can! This model takes any photo of you and magically transports you to a bunch of the world’s most famous landmarks.
+
+What it does
+Upload a clear selfie or photo of yourself, pick an iconic location from our curated list, and watch as you’re seamlessly placed into that destination. Your face, hair, clothes, and pose stay exactly the same - we just swap out the background for somewhere incredible.
+
+Tips for best results
+Use a clear photo where your face is visible and well-lit
+Stand-alone shots work best - the clearer you are in the frame, the better
+Any angle works - selfies, portraits, full body shots are all fine
+Pick “Random” if you’re feeling adventurous and want to be surprised!
+Where you can go
+From the most famous spots like the Eiffel Tower and Times Square, to hidden gems like Petra and Angkor Wat. We’ve got European classics, American landmarks, tropical paradises, ancient wonders, and everything in between.
+
+Perfect for social media, travel dreams, or just having fun with friends. No passport required! 🌍
+
+## Basic model info
+
+Model name: flux-kontext-apps/iconic-locations
+Model description: Put yourself in an iconic location around the world from a single image
+
+
+## Model inputs
+
+- iconic_location (optional): The iconic location to place the person in (string)
+- gender (optional): The gender of the person (string)
+- aspect_ratio (optional): Aspect ratio of the generated image. Use 'match_input_image' to match the aspect ratio of the input image. (string)
+- output_format (optional): Output format for the generated image (string)
+- seed (optional): Random seed. Set for reproducible generation (integer)
+- input_image (required): Image of the person to transport to an iconic location. Must be jpeg, png, gif, or webp. (string)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "string",
+  "title": "Output",
+  "format": "uri"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/n6mekj8bg5rm80cq2zkvz9pvd4)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "input_image": "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp",
+  "aspect_ratio": "match_input_image",
+  "iconic_location": "Eiffel Tower"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/Jrd0opCo62oaD1tduotcCEwaOPmDTXZ3MNhTMul5xzha3TMF/tmpz50k_j7h.png"
+```
+
+
+### Example (https://replicate.com/p/wk2j692xx1rmc0cq2zks5h2c7m)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "input_image": "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp",
+  "aspect_ratio": "match_input_image",
+  "iconic_location": "Times Square"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/5aRIZYFeEPzpPaifkyso5Sm7z5Al0ku5odlgp6xP6dof7eETB/tmpupux9sdg.png"
+```
+
+
+### Example (https://replicate.com/p/gtewg30avhrm80cq2zmb4g4sbr)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "input_image": "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp",
+  "aspect_ratio": "match_input_image",
+  "iconic_location": "Big Ben"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/6ixxSmedfjppWkEmhrqELcZFIL9pNrmQN3wm1sXpF4KreeETB/tmpi9lg4ojp.png"
+```
+
+
+### Example (https://replicate.com/p/nwh3a88fm5rma0cq2ztshndh9w)
+
+#### Input
+
+```json
+{
+  "gender": "male",
+  "input_image": "https://replicate.delivery/pbxt/N5Y1bxkWZO40YFE88ySkgLFo7yff7RT5Xj9AMNJh6hvF8LFE/Screenshot%202025-05-28%20at%2018.31.56.png",
+  "aspect_ratio": "match_input_image",
+  "iconic_location": "Eiffel Tower"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/7F6jAasZrD6EElere2vXh9y4kpc3TwuuTOhZXGrnJ9jfXfETB/tmpbxe8iemu.png"
+```
+
+
+### Example (https://replicate.com/p/997hgky5w5rma0cq328rms9wvr)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "input_image": "https://replicate.delivery/pbxt/N5adn8uK4r2NUatYjEFJU9BhIcOAOCLZwLwy5krXbF9WXyL4/cool_selfie.webp",
+  "aspect_ratio": "match_input_image",
+  "iconic_location": "Eiffel Tower"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/XxaoD8wRU97ULp9XR5OdXzl1EbtnmDc5KVPMA2XAIavHjUMF/tmpsjn47e02.png"
+```
+
+
+### Example (https://replicate.com/p/bbeaqdqqjnrm80cq3299xgpvvc)
+
+#### Input
+
+```json
+{
+  "gender": "none",
+  "input_image": "https://replicate.delivery/pbxt/N5af2ExUVp5rar5FHynzX8l7vWirPwmASVW6DioGaj6MkUyJ/selfie_boy_wide_angle.webp",
+  "aspect_ratio": "match_input_image",
+  "iconic_location": "Eiffel Tower"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/TbYB0ZZyVXYQL1WokYzYJahquW1fmrfUPM1D29qjpsnsNSxUA/tmp7dtsniqe.png"
+```
+
+
+## Model readme
+
+> # Iconic Locations ✈️🗼🏛️
+> 
+> Ever wanted to pose in front of the Eiffel Tower, Times Square, or the Taj Mahal? Now you can! This model takes any photo of you and magically transports you to a bunch of the world's most famous landmarks.
+> 
+> ## What it does
+> 
+> Upload a clear selfie or photo of yourself, pick an iconic location from our curated list, and watch as you're seamlessly placed into that destination. Your face, hair, clothes, and pose stay exactly the same - we just swap out the background for somewhere incredible.
+> 
+> ## Tips for best results
+> 
+> - **Use a clear photo** where your face is visible and well-lit
+> - **Stand-alone shots work best** - the clearer you are in the frame, the better
+> - **Any angle works** - selfies, portraits, full body shots are all fine
+> - **Pick "Random"** if you're feeling adventurous and want to be surprised!
+> 
+> ## Where you can go
+> 
+> From the most famous spots like the Eiffel Tower and Times Square, to hidden gems like Petra and Angkor Wat. We've got European classics, American landmarks, tropical paradises, ancient wonders, and everything in between.
+> 
+> Perfect for social media, travel dreams, or just having fun with friends. No passport required! 🌍
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Portrait series](https://replicate.com/flux-kontext-apps/portrait-series): Generate a series of portraits from a single image
+> - [Multi Image](https://replicate.com/flux-kontext-apps/multi-image-kontext): An experimental FLUX Kontext model that can combine two input images
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Depth of Field](https://replicate.com/flux-kontext-apps/depth-of-field): Bring your subjects into focus
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp",
+    iconic_location: "Times Square"
+};
+
+const output = await replicate.run("flux-kontext-apps/iconic-locations", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image = "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image = await readFile("./path/to/my/input_image.webp");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image.webp")).toString("base64");
+const input_image = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image as part of the input:
+
+const input = {
+    input_image: input_image,
+    iconic_location: "Times Square"
+};
+
+const output = await replicate.run("flux-kontext-apps/iconic-locations", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp",
+    iconic_location: "Times Square"
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/iconic-locations",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/MtNw1Safv0BWXmoNNObPAZdu9vMoaUZBWXlFPtDOpDgcMNFr/0_1.webp",
+    iconic_location: "Times Square"
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/iconic-locations",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
+********** 4. flux-kontext-apps/multi-image-kontext-max ***************
+
+## Basic model info
+
+Model name: flux-kontext-apps/multi-image-kontext-max
+Model description: An experimental FLUX Kontext model that can combine two input images
+
+
+## Model inputs
+
+- aspect_ratio (optional): Aspect ratio of the generated image. Use 'match_input_image' to match the aspect ratio of the input image. (string)
+- output_format (optional): Output format for the generated image (string)
+- seed (optional): Random seed. Set for reproducible generation (integer)
+- prompt (required): Text description of how to combine or transform the two input images (string)
+- input_image_1 (required): First input image. Must be jpeg, png, gif, or webp. (string)
+- input_image_2 (required): Second input image. Must be jpeg, png, gif, or webp. (string)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "string",
+  "title": "Output",
+  "format": "uri"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/y9khwmsxxsrme0cq3hh8b1rpbc)
+
+#### Input
+
+```json
+{
+  "prompt": "Put Elsa and Mona Lisa dancing together at a deep house rave",
+  "aspect_ratio": "3:2",
+  "input_image_1": "https://replicate.delivery/pbxt/N5qwPSq6UtqIHdHfJmrntyLNGeCpHIF7BrJ7KwWvw0mOOhFv/elsa.jpg",
+  "input_image_2": "https://replicate.delivery/pbxt/N5qwP15NEUY6uYQKeX65DNlpLmpOpbkIZAOseLRur0XM6ymW/mona-lisa.png"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/TfGjkMa5dyUkWKCfNWfwMLUMvZW6EfTHHEexStAWGMDUjOMmC/tmpmco14zt1.png"
+```
+
+
+### Example (https://replicate.com/p/ke0dxqbyhsrmc0cq3hns9fxzrm)
+
+#### Input
+
+```json
+{
+  "prompt": "Put the woman and the na'vi together at a garden party, the friends pose in the evening light",
+  "aspect_ratio": "3:4",
+  "input_image_1": "https://replicate.delivery/pbxt/N5r5yVs7j4HKcKTpm2QPieGxK4JPestxQeKPerYB6IpNoR8T/replicate-prediction-f2d25rg6gnrma0cq257vdw2n4c.png",
+  "input_image_2": "https://replicate.delivery/pbxt/N5r5ye1XmjLspGxeSadMVexOv5nQFfCDI43BaBQwXMYiEd8S/16627900db04b76fae3b64266ca161511422059cd24062fb5d900971003a0b70._SX1080_FMjpg_.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/2J2lQXr0o7ojPBeaovdK34LaPZgFwiSPc9dzmVCUwq19ehxUA/tmpuq4a01rb.png"
+```
+
+
+### Example (https://replicate.com/p/0sn3zm2ya5rma0cq3hq9w9vk2w)
+
+#### Input
+
+```json
+{
+  "prompt": "A photo of the reimagined vase in the colorful aurora style",
+  "aspect_ratio": "3:2",
+  "input_image_1": "https://replicate.delivery/pbxt/N5r8yETfV3T9YqjwSx1BTSh92JiICmPW59bHEqgRJcHAOS3n/53541851-62f3-44a7-b075-ef053ae2f324.jpg",
+  "input_image_2": "https://replicate.delivery/pbxt/N5r8xmDuVNpJpOcvNFXuFj38evyLiNDWHo6ytWRDdlbJPQuU/FoxAYAnXEAId3tm.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/QrSFteUPrelaRk4HJaikL5SBF3kSkub9cLxIGlRiPor1AixUA/tmpml55k410.png"
+```
+
+
+### Example (https://replicate.com/p/t1t7eg9nssrm80cq3ht97f6xgm)
+
+#### Input
+
+```json
+{
+  "prompt": "Add the handwriting to the car scene, the text says \"Look at this car!\"",
+  "aspect_ratio": "3:2",
+  "input_image_1": "https://replicate.delivery/pbxt/N5rF1Kok6wctOOyKwy33SE4roPQMrWP63ElG3XOhaf5jRyKo/tmposgdnyki.jpg",
+  "input_image_2": "https://replicate.delivery/pbxt/N5rF1BuyC9C2IaWJU7exEK4DZ6f6ZbzC9ui5yDBJZIZ2spFf/out-0-1.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/hTunzPb14fw3GigVU2wohrC349ezxXghODBhPMRHpeXpNEjpA/tmp0x9i76dv.png"
+```
+
+
+### Example (https://replicate.com/p/n06kn3k221rmc0cq3j0rpat0rc)
+
+#### Input
+
+```json
+{
+  "prompt": "Put the woman into a white t-shirt with the text on it",
+  "aspect_ratio": "1:1",
+  "input_image_1": "https://replicate.delivery/pbxt/N5rSeJrCafWpmJuLb62moY8pSMEpSBBwSf7N6hxyIn4fNYMa/w8msa88d01rm80cq3hzsqrdehg.png",
+  "input_image_2": "https://replicate.delivery/pbxt/N5rSdTCgBqIRvbkedcfLfS5xTSEEOqMtX9FsR1hLK9JYryml/0_1.webp"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/7wlLiKHs0arKBtHaijl2tM1fFU2R18b57eR3nWzA2KlTUixUA/tmpe2rpyzyh.png"
+```
+
+
+## Model readme
+
+> ## FLUX Kontext apps
+> 
+> Here at Replicate we've created a collection of models that are powered by FLUX Kontext [pro]. They can all be used commercially.
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Portrait series](https://replicate.com/flux-kontext-apps/portrait-series): Generate a series of portraits from a single image
+> - [Iconic locations](https://replicate.com/flux-kontext-apps/iconic-locations): Put yourself in front of famous landmarks
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Depth of Field](https://replicate.com/flux-kontext-apps/depth-of-field): Bring your subjects into focus
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+> 
+> ## About FLUX Kontext
+> 
+> FLUX.1 Kontext is a state-of-the-art image editing model from Black Forest Labs that allows you to edit images using text prompts. It's the best in class for text-guided image editing and offers superior results compared to other models like OpenAI's 4o/gpt-image-1.
+> 
+> ## Available Models
+> 
+> - **[FLUX.1 Kontext [pro]](https://replicate.com/black-forest-labs/flux-kontext-pro)**: State-of-the-art performance with high-quality outputs, great prompt following, and consistent results
+> - **[FLUX.1 Kontext [max]](https://replicate.com/black-forest-labs/flux-kontext-max)**: Premium model with maximum performance and improved typography generation
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    prompt: "Put the woman into a white t-shirt with the text on it",
+    aspect_ratio: "1:1",
+    input_image_1: "https://replicate.delivery/pbxt/N5rSeJrCafWpmJuLb62moY8pSMEpSBBwSf7N6hxyIn4fNYMa/w8msa88d01rm80cq3hzsqrdehg.png",
+    input_image_2: "https://replicate.delivery/pbxt/N5rSdTCgBqIRvbkedcfLfS5xTSEEOqMtX9FsR1hLK9JYryml/0_1.webp"
+};
+
+const output = await replicate.run("flux-kontext-apps/multi-image-kontext-max", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image_1 = "https://replicate.delivery/pbxt/N5rSeJrCafWpmJuLb62moY8pSMEpSBBwSf7N6hxyIn4fNYMa/w8msa88d01rm80cq3hzsqrdehg.png";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image_1 = await readFile("./path/to/my/input_image_1.png");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image_1.png")).toString("base64");
+const input_image_1 = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image_1 as part of the input:
+
+const input = {
+    prompt: "Put the woman into a white t-shirt with the text on it",
+    aspect_ratio: "1:1",
+    input_image_1: input_image_1,
+    input_image_2: "https://replicate.delivery/pbxt/N5rSdTCgBqIRvbkedcfLfS5xTSEEOqMtX9FsR1hLK9JYryml/0_1.webp"
+};
+
+const output = await replicate.run("flux-kontext-apps/multi-image-kontext-max", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    prompt: "Put the woman into a white t-shirt with the text on it",
+    aspect_ratio: "1:1",
+    input_image_1: "https://replicate.delivery/pbxt/N5rSeJrCafWpmJuLb62moY8pSMEpSBBwSf7N6hxyIn4fNYMa/w8msa88d01rm80cq3hzsqrdehg.png",
+    input_image_2: "https://replicate.delivery/pbxt/N5rSdTCgBqIRvbkedcfLfS5xTSEEOqMtX9FsR1hLK9JYryml/0_1.webp"
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/multi-image-kontext-max",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    prompt: "Put the woman into a white t-shirt with the text on it",
+    aspect_ratio: "1:1",
+    input_image_1: "https://replicate.delivery/pbxt/N5rSeJrCafWpmJuLb62moY8pSMEpSBBwSf7N6hxyIn4fNYMa/w8msa88d01rm80cq3hzsqrdehg.png",
+    input_image_2: "https://replicate.delivery/pbxt/N5rSdTCgBqIRvbkedcfLfS5xTSEEOqMtX9FsR1hLK9JYryml/0_1.webp"
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/multi-image-kontext-max",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
+********** 5. flux-kontext-apps/impossible-scenarios ***************
+
+Impossible Scenarios 🚀🦈⚡
+Ever wanted to skydive from space, swim with great white sharks, or stand on Mars? Now you can experience the impossible! This model takes any photo of you and places you into the most extreme, death-defying, and fantastical scenarios imaginable.
+
+What it does
+Upload a clear photo of yourself, choose an impossible scenario from our curated list of 33+ extreme adventures, and watch as you’re seamlessly placed into that incredible situation. Your face, hair, and identity stay exactly the same - we just transport you into the most epic scenarios you could never actually experience.
+
+Tips for best results
+Use a clear photo where your face is visible and well-lit
+Solo shots work best - the clearer you are in the frame, the better the result
+Any pose works - standing, sitting, action shots are all perfect
+Pick “Random” if you want to be surprised with a completely wild scenario!
+The model adds appropriate gear - space suits for astronaut scenarios, scuba gear for underwater adventures
+What impossible things you can do
+🚀 Space & Astronaut Adventures
+Float in space, walk on Mars, spacewalk outside the International Space Station, or explore alien worlds
+
+🌊 Extreme Underwater
+Swim with great white sharks, dive with giant whales, or explore the deep sea with full scuba gear
+
+🪂 Death-Defying Stunts
+Skydive from 30,000 feet, wingsuit fly through mountains, bungee jump from helicopters, or free climb without ropes
+
+🦁 Wildlife Encounters
+Ride on the back of a shark, face down a roaring lion, swim with killer whales, or run with cheetahs
+
+🌪️ Natural Disasters
+Stand in the eye of a hurricane, surf a tsunami, explore active volcanoes, or survive lightning strikes
+
+🎬 Action Movie Scenarios
+Jump motorcycles over helicopters, hang from helicopter ladders, or zipline across the Grand Canyon
+
+✨ Impossible Fantasy
+Fly through clouds without equipment, encounter dragons in medieval armor, or levitate with magical energy
+
+Perfect for social media content, living out your wildest dreams, or just having incredible fun. No extreme sports experience required - but all the adrenaline guaranteed! 🌟
+
+Note: All scenarios are digitally created and completely safe. Please don’t attempt any of these activities in real life!
+
+Use one of our client libraries to get started quickly.
+
+
+Node.js
+
+Python
+
+HTTP
+Set the REPLICATE_API_TOKEN environment variable
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Learn more about authentication
+
+Install Replicate’s Node.js client library
+
+npm install replicate
+
+Copy
+Learn more about setup
+Run flux-kontext-apps/impossible-scenarios using Replicate’s API. Check out the model's schema for an overview of inputs and outputs.
+
+import { writeFile } from "fs/promises";
+import Replicate from "replicate";
+const replicate = new Replicate();
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5r0L7Cv9vSvsrRe73caYcmcj273A7LGH7oAck8y31xf1ixy/Screenshot%202025-05-02%20at%2015.21.27.png"
+};
+
+const output = await replicate.run("flux-kontext-apps/impossible-scenarios", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5r0L7Cv9vSvsrRe73caYcmcj273A7LGH7oAck8y31xf1ixy/Screenshot%202025-05-02%20at%2015.21.27.png"
+};
+
+const output = await replicate.run("flux-kontext-apps/impossible-scenarios", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image = "https://replicate.delivery/pbxt/N5r0L7Cv9vSvsrRe73caYcmcj273A7LGH7oAck8y31xf1ixy/Screenshot%202025-05-02%20at%2015.21.27.png";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image = await readFile("./path/to/my/input_image.png");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image.png")).toString("base64");
+const input_image = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image as part of the input:
+
+const input = {
+    input_image: input_image
+};
+
+const output = await replicate.run("flux-kontext-apps/impossible-scenarios", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5r0L7Cv9vSvsrRe73caYcmcj273A7LGH7oAck8y31xf1ixy/Screenshot%202025-05-02%20at%2015.21.27.png"
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/impossible-scenarios",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5r0L7Cv9vSvsrRe73caYcmcj273A7LGH7oAck8y31xf1ixy/Screenshot%202025-05-02%20at%2015.21.27.png"
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/impossible-scenarios",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
+********** 6. flux-kontext-apps/cartoonify ***************
+
+## Basic model info
+
+Model name: flux-kontext-apps/cartoonify
+Model description: Turn your image into a cartoon with FLUX.1 Kontext [pro]
+
+
+## Model inputs
+
+- aspect_ratio (optional): Aspect ratio of the generated image. Use 'match_input_image' to match the aspect ratio of the input image. (string)
+- output_format (optional): Output format for the generated image (string)
+- seed (optional): Random seed. Set for reproducible generation (integer)
+- input_image (required): Image to convert to cartoon art style. Must be jpeg, png, gif, or webp. (string)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "string",
+  "title": "Output",
+  "format": "uri"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/9414exhspnrma0cq3m8vqk2xzm)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5trWTJCJQbJVWz5nhLEscS1w16r1hGl5zuWceJhVSnWZfGu/mona-lisa-1024.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/yWlR2FyAGGqnEp3V4VQc7XcAoDXiskBI06BC06VIDEO5JZMF/tmpvdo6uz1l.png"
+```
+
+
+### Example (https://replicate.com/p/hcq4jjmdqnrmc0cq3mgr6j8bs4)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5u8QHdVpjUIpJQOE1q6chMd3Uqnr2BabxMwVFhxKvMO30J1/boy-at-school.png",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/nhGXT0CzneyPEqm3oIPAZUgPReAppGZGUqJCEL5K5PMS4kxUA/tmpkbbz7zup.png"
+```
+
+
+### Example (https://replicate.com/p/pq9m0jp73hrme0cq3mgvbaw1c0)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5u8eLHlNnC8qCPN4OGPjAt0B4N7PJ3SmWkDZHsOzCuQubYh/replicate-prediction-smy525fv2drm80cq30ybzw34j8.png",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/1Vu6F1NBWQZqKdR5Fcw8lfiuvYWrpkeSaNY5M5Iswwsg4kxUA/tmp11wslguj.png"
+```
+
+
+### Example (https://replicate.com/p/vvew3hkwp1rmc0cq3mqa1j9qg0)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5uLnizedlBMOODKAzTbqKyuRzW3PglgpgvOi78n9wPEKtf6/jennai.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/lXXaoCsfBetkVkefrKz99xQ18sC9EQ8TuTMzLM4rjmiIWUGTB/tmpt87jgden.png"
+```
+
+
+### Example (https://replicate.com/p/bk8w5y6hm1rmc0cq3mtrzcvykm)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5uTOmc02rRq0YxKdxeyNixFbEi87vGrwGvo6VuUVokd8CWc/replicate-prediction-dyv4b8jd9srma0cq3mtreghny8.png",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/jcnUOs3SKLriA5grQX3WW85qxQVeoe1wFjLM9pQkGkVCNlxUA/tmpbbvcn6wj.png"
+```
+
+
+### Example (https://replicate.com/p/p0w21b6mtsrma0cq3mv8642a8r)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5uURDGgcqbWeIguSFThXKQBhOeOVAUoJWxCoZQz0uJMmw4D/replicate-prediction-5gwmx6kn0drm80cq3mvb5afa30.png",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/ZnjdG0629hJ1IVXv3tlU09l3EfjDkPSXttB3Um541f1EOlxUA/tmpix3t7501.png"
+```
+
+
+### Example (https://replicate.com/p/9pwbqmmhghrm80cq3mwbgqbcnw)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5uW4fvANLD5b3IAZgNscmA1nK8xsCaE3QagExcAhzrxCd57/Screenshot%202025-03-27%20at%205.49.49%E2%80%AFPM.png",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/38cI6kj0rtb0Lthwfrozu4x4VQOEP3zCgnn5mSb08Q96nyYKA/tmpzxpqbuju.png"
+```
+
+
+## Model readme
+
+> ## About
+> 
+> Turn your image into a cartoon
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Portrait series](https://replicate.com/flux-kontext-apps/portrait-series): Generate a series of portraits from a single image
+> - [Iconic locations](https://replicate.com/flux-kontext-apps/iconic-locations): Put yourself in front of famous landmarks
+> - [Multi Image](https://replicate.com/flux-kontext-apps/multi-image-kontext): An experimental FLUX Kontext model that can combine two input images
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+> 
+> ## About FLUX Kontext
+> 
+> FLUX.1 Kontext is a state-of-the-art image editing model from Black Forest Labs that allows you to edit images using text prompts. It's the best in class for text-guided image editing and offers superior results compared to other models like OpenAI's 4o/gpt-image-1.
+> 
+> ## Available Models
+> 
+> - **[FLUX.1 Kontext [pro]](https://replicate.com/black-forest-labs/flux-kontext-pro)**: State-of-the-art performance with high-quality outputs, great prompt following, and consistent results
+> - **[FLUX.1 Kontext [max]](https://replicate.com/black-forest-labs/flux-kontext-max)**: Premium model with maximum performance and improved typography generation
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5trWTJCJQbJVWz5nhLEscS1w16r1hGl5zuWceJhVSnWZfGu/mona-lisa-1024.jpg"
+};
+
+const output = await replicate.run("flux-kontext-apps/cartoonify", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image = "https://replicate.delivery/pbxt/N5trWTJCJQbJVWz5nhLEscS1w16r1hGl5zuWceJhVSnWZfGu/mona-lisa-1024.jpg";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image = await readFile("./path/to/my/input_image.jpg");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image.jpg")).toString("base64");
+const input_image = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image as part of the input:
+
+const input = {
+    input_image: input_image
+};
+
+const output = await replicate.run("flux-kontext-apps/cartoonify", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5trWTJCJQbJVWz5nhLEscS1w16r1hGl5zuWceJhVSnWZfGu/mona-lisa-1024.jpg"
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/cartoonify",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5trWTJCJQbJVWz5nhLEscS1w16r1hGl5zuWceJhVSnWZfGu/mona-lisa-1024.jpg"
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/cartoonify",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
+********** 7. flux-kontext-apps/text-removal ***************
+
+## Basic model info
+
+Model name: flux-kontext-apps/text-removal
+Model description: Remove all text from an image with FLUX.1 Kontext
+
+
+## Model inputs
+
+- aspect_ratio (optional): Aspect ratio of the generated image. Use 'match_input_image' to match the aspect ratio of the input image. (string)
+- output_format (optional): Output format for the generated image (string)
+- seed (optional): Random seed. Set for reproducible generation (integer)
+- input_image (required): Image to remove text from. Must be jpeg, png, gif, or webp. (string)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "string",
+  "title": "Output",
+  "format": "uri"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/11f27nkesxrm80cq3sq9h2dczw)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5zgvl9eGJJOZR4csT0vYpU7O3gjP7JRjZSSOxTXppnLnhtD/almost-famous.jpeg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/RV94trKNWewQNaVE0rdOZfxBrBy0LyafxHTdEGRz1feJpRNmC/tmpkt8iuafg.png"
+```
+
+
+### Example (https://replicate.com/p/bp7xw8kme5rme0cq3sssr3p8pg)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5zm767gW2pn7Bik873brGcF2biDmuk8mNfvQsizKGffPgF6/back-to-the-future.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/DJ2GHzXSPpIaCxtlWbqNBqWPjEqQMil22XrGeQqRzUeTSqxUA/tmpe2600a0j.png"
+```
+
+
+### Example (https://replicate.com/p/afhw4fg7dnrme0cq3swvqjqjag)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5zruX7SGhilaFSuMrD8P6L7y7JQoWXFJQUqmNkzxofYFeOW/minecraft.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/u36WHx3jfoVWfE6WxEHh4fthb6gbEO50kMJkOayhhERAwUjpA/tmpo2sth0q6.png"
+```
+
+
+### Example (https://replicate.com/p/x2ztpfc7qdrm80cq3sxst600z0)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N5zuUKrboiuuApTVSCKBRmATM6KJ6s2NyV3Rbcud9Cr2O3H2/social_network_2011.webp",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/takw3egsFMxdf0ZNyfXJGExDQRGZxAr7eP0ZfCcxFIRQUTNmC/tmpdfs3p6gt.png"
+```
+
+
+### Example (https://replicate.com/p/79m2qp1hqsrme0cq3t1afq6vkm)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N601Of44YShEEr0WfQHqzvNVOgyWxFKXTIlya4MLuaH3HNDk/spirited-away.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/T6rJXXH9sCZSPlDe0IgjaOsCpmf9CvBzUqtotYhsowBYhqxUA/tmp2idode4e.png"
+```
+
+
+### Example (https://replicate.com/p/htdx320kq5rma0cq3t1s5ah64r)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N602Ib1EwwVBP8UuXaHRREoX5r4oxbffWctpLCU6FC7cY8Iu/shawshank-redepmtion.jpg",
+  "aspect_ratio": "match_input_image"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/Fe7jOI1ah2RxAyKKa1IfAe0FWbaHWrGO0eiCQDrvcNVIJqGTB/tmpania4zq9.png"
+```
+
+
+## Model readme
+
+> ## About
+> 
+> Remove all text from an image
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Portrait series](https://replicate.com/flux-kontext-apps/portrait-series): Generate a series of portraits from a single image
+> - [Iconic locations](https://replicate.com/flux-kontext-apps/iconic-locations): Put yourself in front of famous landmarks
+> - [Multi Image](https://replicate.com/flux-kontext-apps/multi-image-kontext): An experimental FLUX Kontext model that can combine two input images
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+> 
+> ## About FLUX Kontext
+> 
+> FLUX.1 Kontext is a state-of-the-art image editing model from Black Forest Labs that allows you to edit images using text prompts. It's the best in class for text-guided image editing and offers superior results compared to other models like OpenAI's 4o/gpt-image-1.
+> 
+> ## Available Models
+> 
+> - **[FLUX.1 Kontext [pro]](https://replicate.com/black-forest-labs/flux-kontext-pro)**: State-of-the-art performance with high-quality outputs, great prompt following, and consistent results
+> - **[FLUX.1 Kontext [max]](https://replicate.com/black-forest-labs/flux-kontext-max)**: Premium model with maximum performance and improved typography generation
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5zgvl9eGJJOZR4csT0vYpU7O3gjP7JRjZSSOxTXppnLnhtD/almost-famous.jpeg"
+};
+
+const output = await replicate.run("flux-kontext-apps/text-removal", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image = "https://replicate.delivery/pbxt/N5zgvl9eGJJOZR4csT0vYpU7O3gjP7JRjZSSOxTXppnLnhtD/almost-famous.jpeg";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image = await readFile("./path/to/my/input_image.jpeg");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image.jpeg")).toString("base64");
+const input_image = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image as part of the input:
+
+const input = {
+    input_image: input_image
+};
+
+const output = await replicate.run("flux-kontext-apps/text-removal", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5zgvl9eGJJOZR4csT0vYpU7O3gjP7JRjZSSOxTXppnLnhtD/almost-famous.jpeg"
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/text-removal",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    input_image: "https://replicate.delivery/pbxt/N5zgvl9eGJJOZR4csT0vYpU7O3gjP7JRjZSSOxTXppnLnhtD/almost-famous.jpeg"
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/text-removal",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
+********** 8. flux-kontext-apps/restore-image ***************
+
+## Basic model info
+
+Model name: flux-kontext-apps/restore-image
+Model description: Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+
+
+## Model inputs
+
+- output_format (optional): Output format for the generated image (string)
+- seed (optional): Random seed. Set for reproducible generation (integer)
+- input_image (required): Image to restore. Must be jpeg, png, gif, or webp. (string)
+- safety_tolerance (optional): Safety tolerance, 0 is most strict and 2 is most permissive. 2 is currently the maximum allowed. (integer)
+
+
+## Model output schema
+
+{
+  "type": "string",
+  "title": "Output",
+  "format": "uri"
+}
+
+If the input or output schema includes a format of URI, it is referring to a file.
+
+
+## Example inputs and outputs
+
+Use these example outputs to better understand the types of inputs the model accepts, and the types of outputs the model returns:
+
+### Example (https://replicate.com/p/zgnpp1kzz9rmc0cq4x1rrsn4g4)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/mgxm/b033ff07-1d2e-4768-a137-6c16b5ed4bed/d_1.png"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/VjZzUS8uxOobNpyJzFebvWiuUa3Bzs60RQOexLVQIOuewckpA/tmpio8e0bce.png"
+```
+
+
+### Example (https://replicate.com/p/2f56wp3ct9rme0cq4x4adm988c)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/KSGCHApvib6EmVBpjerLhsht3UU2YAI9GkV87kWVp5wAT98T/07.png"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/oGZJBwPesBQHb655COJCEZ4lptrJVfc6FKRzkrsMJ1ShdOyUA/tmpeeyriefe.png"
+```
+
+
+### Example (https://replicate.com/p/yxtqmctjkxrma0cq4x4rr65z98)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/mgxm/59d9390c-b415-47e0-a907-f81b0d9920f1/187400315-87a90ac9-d231-45d6-b377-38702bd1838f.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/z7bfa5kaCG0VByyD7ETPgY2dw4q4vE7Ne9iSQ5pf5o438ckpA/tmpoh4gs_l4.png"
+```
+
+
+### Example (https://replicate.com/p/stt9paqr8xrme0cq4x58qyzft0)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/mgxm/a11098b0-a18a-4c02-a19a-9a7045d68426/010.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/gPqPqgJoxIatK5NlGhQyT6p1XB21ryHcwy4SgOMvu5YCojMF/tmptb6bqmga.png"
+```
+
+
+### Example (https://replicate.com/p/2b0d7pnrhnrme0cq4x78a2mcyg)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/KSFlHUahItvQz4u9IZ9JZCQgra7IcGze7MLBsAQtl6isttyr/05.png"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/vHHhjKr6dj6fFyy0VfXro1KfosBmsU7NMs2eSKXGuEF5P6ITB/tmpyxl2dlz3.png"
+```
+
+
+### Example (https://replicate.com/p/149f3ydpcsrm80cq4xht21canm)
+
+#### Input
+
+```json
+{
+  "input_image": "https://www.photorestorationretouching.com/wp-content/uploads/2022/01/photo_restoration_services.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/nQKKDyhgjjKpINBBzqtxL6r7t623WWF0oQdOd1PSfpoucHZKA/tmppbnqplsm.png"
+```
+
+
+### Example (https://replicate.com/p/9v256knx7srme0cq555ahnxsm0)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N6k6B6iw2WNyqiYIqEehhcdNf2hCj29n3L6CGor5rwdo4u4e/face2.jpeg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/8BgBD96Apl4kGxx08ECzNUPBWSwJh6SeFui1Rhtb8kPFWLZKA/tmpjls15yfb.png"
+```
+
+
+### Example (https://replicate.com/p/fs9wz67zv1rme0cq5579wk10p4)
+
+#### Input
+
+```json
+{
+  "input_image": "https://replicate.delivery/pbxt/N6kAs19PY4Ow0BtxWQnzarggVAzys23JOubE3S6m90ft8EtY/albert-einstein.jpg"
+}
+```
+
+#### Output
+
+```json
+"https://replicate.delivery/xezq/w8TQJZ0Fvr6cJBSuEDvQ5EW7PehZ8o5w4eAyr9wnfWiEhtkpA/tmpvou0h915.png"
+```
+
+
+## Model readme
+
+> ## FLUX Kontext apps
+> 
+> Here at Replicate we've created a collection of models that are powered by FLUX Kontext [pro]. They can all be used commercially.
+> 
+> ## Available apps
+> 
+> - [Professional headshot](https://replicate.com/flux-kontext-apps/professional-headshot): Generate a  professional headshot from any image
+> - [Portrait series](https://replicate.com/flux-kontext-apps/portrait-series): Generate a series of portraits from a single image
+> - [Iconic locations](https://replicate.com/flux-kontext-apps/iconic-locations): Put yourself in front of famous landmarks
+> - [Multi Image](https://replicate.com/flux-kontext-apps/multi-image-kontext): An experimental FLUX Kontext model that can combine two input images
+> - [Impossible Scenarios](https://replicate.com/flux-kontext-apps/impossible-scenarios): Experience impossible adventures and extreme scenarios from a single image
+> - [Cartoonify](https://replicate.com/flux-kontext-apps/cartoonify): Turn your image into a cartoon
+> - [Text Removal](https://replicate.com/flux-kontext-apps/text-removal): Remove all text from an image
+> - [Restore Image](https://replicate.com/flux-kontext-apps/restore-image): Use FLUX Kontext to restore, fix scratches and damage, and colorize old photos
+> 
+> ## About FLUX Kontext
+> 
+> FLUX.1 Kontext is a state-of-the-art image editing model from Black Forest Labs that allows you to edit images using text prompts. It's the best in class for text-guided image editing and offers superior results compared to other models like OpenAI's 4o/gpt-image-1.
+> 
+> ## Available Models
+> 
+> - **[FLUX.1 Kontext [pro]](https://replicate.com/black-forest-labs/flux-kontext-pro)**: State-of-the-art performance with high-quality outputs, great prompt following, and consistent results
+> - **[FLUX.1 Kontext [max]](https://replicate.com/black-forest-labs/flux-kontext-max)**: Premium model with maximum performance and improved typography generation
+
+Authentication
+Whenever you make an API request, you need to authenticate using a token. A token is like a password that uniquely identifies your account and grants you access.
+
+The following examples all expect your Replicate access token to be available from the command line. Because tokens are secrets, they should not be in your code. They should instead be stored in environment variables. Replicate clients look for the REPLICATE_API_TOKEN environment variable and use it if available.
+
+To set this up you can use:
+
+export REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+Some application frameworks and tools also support a text file named .env which you can edit to include the same token:
+
+REPLICATE_API_TOKEN=r8_Pv9**********************************
+
+Visibility
+
+Copy
+The Replicate API uses the Authorization HTTP header to authenticate requests. If you’re using a client library this is handled for you.
+
+You can test that your access token is setup correctly by using our account.get endpoint:
+
+What is cURL?
+curl https://api.replicate.com/v1/account -H "Authorization: Bearer $REPLICATE_API_TOKEN"
+# {"type":"user","username":"aron","name":"Aron Carroll","github_url":"https://github.com/aron"}
+
+Copy
+If it is working correctly you will see a JSON object returned containing some information about your account, otherwise ensure that your token is available:
+
+echo "$REPLICATE_API_TOKEN"
+# "r8_xyz"
+
+Copy
+Setup
+NodeJS supports two module formats ESM and CommonJS. Below details the setup for each environment. After setup, the code is identical regardless of module format.
+
+ESM
+First you’ll need to ensure you have a NodeJS project:
+
+npm create esm -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+import Replicate from "replicate";
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+CommonJS
+First you’ll need to ensure you have a NodeJS project:
+
+npm create -y
+
+Copy
+Then install the replicate JavaScript library using npm:
+
+npm install replicate
+
+Copy
+To use the library, first import and create an instance of it:
+
+const Replicate = require("replicate");
+
+const replicate = new Replicate();
+
+Copy
+This will use the REPLICATE_API_TOKEN API token you’ve setup in your environment for authorization.
+
+Run the model
+Use the replicate.run() method to run the model:
+
+const input = {
+    input_image: "https://replicate.delivery/mgxm/b033ff07-1d2e-4768-a137-6c16b5ed4bed/d_1.png"
+};
+
+const output = await replicate.run("flux-kontext-apps/restore-image", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+You can learn about pricing for this model on the model page.
+
+The run() function returns the output directly, which you can then use or pass as the input to another model. If you want to access the full prediction object (not just the output), use the replicate.predictions.create() method instead. This will include the prediction id, status, logs, etc.
+
+File inputs
+This model accepts files as input. You can provide a file as input using a URL, a local file on your computer, or a base64 encoded object:
+
+Option 1: Hosted file
+Use a URL as in the earlier example:
+
+const input_image = "https://replicate.delivery/mgxm/b033ff07-1d2e-4768-a137-6c16b5ed4bed/d_1.png";
+
+Copy
+This is useful if you already have an image hosted somewhere on the internet.
+
+Option 2: Local file
+You can provide Replicate with a Blob, File or Buffer object and the library will handle the upload for you:
+
+import { readFile } from "node:fs/promises";
+const input_image = await readFile("./path/to/my/input_image.png");
+
+Copy
+Option 3: Data URI
+You can create a data URI consisting of the base64 encoded data for your file, but this is only recommended if the file is < 1mb
+
+import { readFile } from "node:fs/promises";
+const data = (await readFile("./input_image.png")).toString("base64");
+const input_image = `data:application/octet-stream;base64,${data}`;
+
+Copy
+Then, pass input_image as part of the input:
+
+const input = {
+    input_image: input_image
+};
+
+const output = await replicate.run("flux-kontext-apps/restore-image", { input });
+
+// To access the file URL:
+console.log(output.url());
+//=> "https://replicate.delivery/.../output.png"
+
+// To write the file to disk:
+await writeFile("output.png", output);
+//=> output.png written to disk
+
+Copy
+Prediction lifecycle
+Running predictions and trainings can often take significant time to complete, beyond what is reasonable for an HTTP request/response.
+
+When you run a model on Replicate, the prediction is created with a “starting” state, then instantly returned. This will then move to "processing" and eventual one of “successful”, "failed" or "canceled".
+
+Starting
+Running
+Succeeded
+Failed
+Canceled
+You can explore the prediction lifecycle by using the predictions.get() method to retrieve the latest version of the prediction until completed.
+
+Show example
+Webhooks
+Webhooks provide real-time updates about your prediction. Specify an endpoint when you create a prediction, and Replicate will send HTTP POST requests to that URL when the prediction is created, updated, and finished.
+
+It is possible to provide a URL to the predictions.create() function that will be requested by Replicate when the prediction status changes. This is an alternative to polling.
+
+To receive webhooks you’ll need a web server. The following example uses Hono, a web standards based server, but this pattern applies to most frameworks.
+
+Show example
+Then create the prediction passing in the webhook URL and specify which events you want to receive out of "start", "output", ”logs” and "completed".
+
+const input = {
+    input_image: "https://replicate.delivery/mgxm/b033ff07-1d2e-4768-a137-6c16b5ed4bed/d_1.png"
+};
+
+const callbackURL = `https://my.app/webhooks/replicate`;
+await replicate.predictions.create({
+  model: "flux-kontext-apps/restore-image",
+  input: input,
+  webhook: callbackURL,
+  webhook_events_filter: ["completed"],
+});
+
+// The server will now handle the event and log:
+// => {"id": "xyz", "status": "successful", ... }
+
+Copy
+ℹ️ The replicate.run() method is not used here. Because we're using webhooks, and we don’t need to poll for updates.
+
+Co-ordinating between a prediction request and a webhook response will require some glue. A simple implementation for a single JavaScript server could use an event emitter to manage this.
+
+Show example
+From a security perspective it is also possible to verify that the webhook came from Replicate. Check out our documentation on verifying webhooks for more information.
+
+Access a prediction
+You may wish to access the prediction object. In these cases it’s easier to use the replicate.predictions.create() or replicate.deployments.predictions.create() functions which will return the prediction object.
+
+Though note that these functions will only return the created prediction, and it will not wait for that prediction to be completed before returning. Use replicate.predictions.get() to fetch the latest prediction.
+
+const input = {
+    input_image: "https://replicate.delivery/mgxm/b033ff07-1d2e-4768-a137-6c16b5ed4bed/d_1.png"
+};
+const prediction = replicate.predictions.create({
+  model: "flux-kontext-apps/restore-image",
+  input
+});
+// { "id": "xyz123", "status": "starting", ... }
+
+Copy
+Cancel a prediction
+You may need to cancel a prediction. Perhaps the user has navigated away from the browser or canceled your application. To prevent unnecessary work and reduce runtime costs you can use the replicate.predictions.cancel function and pass it a prediction id.
+
+await replicate.predictions.cancel(prediction.id);
+
