@@ -8,8 +8,9 @@ def get_main_menu() -> ReplyKeyboardMarkup:
         keyboard=[
             ["Промпты", "Изображения", "Видео"],
             ["Аудио", "Транскрибация", "Поиск в интернете"],
-            ["Погода", "Instagram", "Статьи"],
-            ["Gemini-3-PRO + Nana Banana PRO", "Другое"],
+            ["Погода", "Посты в соцсетях", "Статьи"],
+            ["Gemini-3-PRO + Nana Banana PRO", "Yandex GPT"],
+            ["Другое"],
         ],
         resize_keyboard=True,
     )
@@ -22,6 +23,7 @@ def get_image_menu() -> ReplyKeyboardMarkup:
             ["Nana Banana (Simple)", "GPT Image 1"],
             ["Grok Imagine", "Qwen Image"],
             ["Flux", "Seedream"],
+            ["Ideogram V3"],
             ["Назад в меню"],
         ],
         resize_keyboard=True,
@@ -306,6 +308,30 @@ def get_suno_upload_cover_menu() -> ReplyKeyboardMarkup:
             ["Название", "Вокал"],
             ["Текст (если не instrumental)", "Instrumental"],
             ["Исключить стили", "Вернуться назад"],
+        ],
+        resize_keyboard=True,
+    )
+
+
+def get_social_media_menu() -> ReplyKeyboardMarkup:
+    """Меню скачивания постов из соцсетей"""
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            ["Instagram", "Telegram", "YouTube"],
+            ["Назад в меню"],
+        ],
+        resize_keyboard=True,
+    )
+
+
+def get_ideogram_menu() -> ReplyKeyboardMarkup:
+    """Меню Ideogram V3"""
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            ["text-to-image", "редактирование"],
+            ["создать AI-персонаж", "изменить AI-персонаж"],
+            ["ремикс AI-персонажа"],
+            ["Назад к изображениям"],
         ],
         resize_keyboard=True,
     )

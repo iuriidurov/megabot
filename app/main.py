@@ -35,6 +35,10 @@ from .services.hailuo_service import HailuoService
 from .services.seedance_service import SeedanceService
 from .services.openrouter_service import OpenRouterService
 from .services.instagram_downloader_service import InstagramDownloaderService
+from .services.telegram_downloader_service import TelegramDownloaderService
+from .services.youtube_downloader_service import YouTubeDownloaderService
+from .services.yandex_gpt_service import YandexGPTService
+from .services.ideogram_service import IdeogramService
 from .storage.database import init_db
 from .storage.history_repository import HistoryRepository
 from .telegram_handlers.commands import help_command, start
@@ -50,7 +54,7 @@ async def register_bot_commands(application: Application) -> None:
     )
 
 
-def create_app() -> tuple[Application, FalService, GrokServiceKie | None, QwenImageService | None, FluxReplicateService | None, FluxKontextService | None, VeoService | None, Sora2Service | None, GoogleSearchService | None, WeatherService | None, SunoService | None, NanaBananaProService | None, Gemini3ProService | None, OpenRouterService, SeedreamService | None, KlingService | None, WanService | None, HailuoService | None, SeedanceService | None, InstagramDownloaderService | None]:
+def create_app() -> tuple[Application, FalService, GrokServiceKie | None, QwenImageService | None, FluxReplicateService | None, FluxKontextService | None, VeoService | None, Sora2Service | None, GoogleSearchService | None, WeatherService | None, SunoService | None, NanaBananaProService | None, Gemini3ProService | None, OpenRouterService, SeedreamService | None, KlingService | None, WanService | None, HailuoService | None, SeedanceService | None, InstagramDownloaderService | None, TelegramDownloaderService, YouTubeDownloaderService | None, YandexGPTService | None, IdeogramService | None]:
     application = (
         ApplicationBuilder()
         .token(settings.telegram_token)
@@ -147,6 +151,17 @@ def create_app() -> tuple[Application, FalService, GrokServiceKie | None, QwenIm
     if not nana_banana_pro_service:
         logger.warning("Kie.ai API недоступен. Nana Banana Pro будет недоступен.")
     
+    ideogram_service = None
+    try:
+        if settings.kie_api_key:
+            ideogram_service = IdeogramService()
+            logger.info("IdeogramService (Kie.ai) инициализирован")
+    except Exception as e:
+        logger.warning(f"Не удалось инициализировать IdeogramService: {e}")
+    
+    if not ideogram_service:
+        logger.warning("Kie.ai API недоступен. Ideogram V3 будет недоступен.")
+    
     # Инициализируем сервис Flux через Replicate
     flux_service = None
     try:
@@ -208,9 +223,36 @@ def create_app() -> tuple[Application, FalService, GrokServiceKie | None, QwenIm
     if not instagram_downloader_service:
         logger.warning("Instagram Downloader будет недоступен.")
     
+    # Инициализируем Telegram Downloader Service
+    telegram_downloader_service = TelegramDownloaderService()
+    logger.info("TelegramDownloaderService инициализирован")
+    
+    # Инициализируем YouTube Downloader Service
+    youtube_downloader_service = None
+    try:
+        youtube_downloader_service = YouTubeDownloaderService()
+        logger.info("YouTubeDownloaderService инициализирован")
+    except Exception as e:
+        logger.warning(f"Не удалось инициализировать YouTubeDownloaderService: {e}")
+    
+    if not youtube_downloader_service:
+        logger.warning("YouTube Downloader будет недоступен.")
+    
+    # Инициализируем Yandex GPT Service
+    yandex_gpt_service = None
+    try:
+        if settings.yandex_api_key and settings.yandex_folder_id:
+            yandex_gpt_service = YandexGPTService()
+            logger.info("YandexGPTService инициализирован")
+    except Exception as e:
+        logger.warning(f"Не удалось инициализировать YandexGPTService: {e}")
+    
+    if not yandex_gpt_service:
+        logger.warning("Yandex GPT API недоступен. Yandex GPT будет недоступен.")
+    
     history_repository = HistoryRepository(limit=settings.context_messages)
     processor = MessageProcessor(
-        openai_service, fal_service, grok_service_kie, qwen_image_service, flux_service, flux_kontext_service, veo_service, sora2_service, google_search_service, weather_service, suno_service, nana_banana_pro_service, gemini3_pro_service, openrouter_service, history_repository, seedream_service, kling_service, wan_service, hailuo_service, seedance_service, instagram_downloader_service
+        openai_service, fal_service, grok_service_kie, qwen_image_service, flux_service, flux_kontext_service, veo_service, sora2_service, google_search_service, weather_service, suno_service, nana_banana_pro_service, gemini3_pro_service, openrouter_service, history_repository, seedream_service, kling_service, wan_service, hailuo_service, seedance_service, instagram_downloader_service, telegram_downloader_service, youtube_downloader_service, yandex_gpt_service, ideogram_service
     )
 
     application.add_handler(CommandHandler("start", start))
@@ -227,13 +269,13 @@ def create_app() -> tuple[Application, FalService, GrokServiceKie | None, QwenIm
         )
     )
 
-    return application, fal_service, grok_service_kie, qwen_image_service, flux_service, flux_kontext_service, veo_service, sora2_service, google_search_service, weather_service, suno_service, nana_banana_pro_service, gemini3_pro_service, openrouter_service, seedream_service, kling_service, wan_service, hailuo_service, seedance_service, instagram_downloader_service
+    return application, fal_service, grok_service_kie, qwen_image_service, flux_service, flux_kontext_service, veo_service, sora2_service, google_search_service, weather_service, suno_service, nana_banana_pro_service, gemini3_pro_service, openrouter_service, seedream_service, kling_service, wan_service, hailuo_service, seedance_service, instagram_downloader_service, telegram_downloader_service, youtube_downloader_service, yandex_gpt_service, ideogram_service
 
 
 def main() -> None:
     setup_logging()
     asyncio.run(init_db())
-    application, fal_service, grok_service_kie, qwen_image_service, flux_service, flux_kontext_service, veo_service, sora2_service, google_search_service, weather_service, suno_service, nana_banana_pro_service, gemini3_pro_service, openrouter_service, seedream_service, kling_service, wan_service, hailuo_service, seedance_service, instagram_downloader_service = create_app()
+    application, fal_service, grok_service_kie, qwen_image_service, flux_service, flux_kontext_service, veo_service, sora2_service, google_search_service, weather_service, suno_service, nana_banana_pro_service, gemini3_pro_service, openrouter_service, seedream_service, kling_service, wan_service, hailuo_service, seedance_service, instagram_downloader_service, telegram_downloader_service, youtube_downloader_service, yandex_gpt_service, ideogram_service = create_app()
     
     logger.info("Starting MegaBot...")
 
@@ -249,41 +291,61 @@ def main() -> None:
     finally:
         loop.close()
         asyncio.run(fal_service.close())
+        # Закрываем все сервисы, игнорируя ошибки закрытого event loop
+        def safe_close(service, service_name: str = ""):
+            try:
+                asyncio.run(service.close())
+            except RuntimeError as e:
+                if "Event loop is closed" in str(e):
+                    logger.debug(f"Event loop уже закрыт, пропускаем закрытие {service_name}")
+                else:
+                    logger.warning(f"Ошибка при закрытии {service_name}: {e}")
+            except Exception as e:
+                logger.warning(f"Ошибка при закрытии {service_name}: {e}")
+        
         if grok_service_kie:
-            asyncio.run(grok_service_kie.close())
+            safe_close(grok_service_kie, "grok_service_kie")
         if qwen_image_service:
-            asyncio.run(qwen_image_service.close())
+            safe_close(qwen_image_service, "qwen_image_service")
         if flux_service:
-            asyncio.run(flux_service.close())
+            safe_close(flux_service, "flux_service")
         if flux_kontext_service:
-            asyncio.run(flux_kontext_service.close())
+            safe_close(flux_kontext_service, "flux_kontext_service")
         if veo_service:
-            asyncio.run(veo_service.close())
+            safe_close(veo_service, "veo_service")
         if sora2_service:
-            asyncio.run(sora2_service.close())
+            safe_close(sora2_service, "sora2_service")
         if google_search_service:
-            asyncio.run(google_search_service.close())
+            safe_close(google_search_service, "google_search_service")
         if weather_service:
-            asyncio.run(weather_service.close())
+            safe_close(weather_service, "weather_service")
         if suno_service:
-            asyncio.run(suno_service.close())
+            safe_close(suno_service, "suno_service")
         if nana_banana_pro_service:
-            asyncio.run(nana_banana_pro_service.close())
+            safe_close(nana_banana_pro_service, "nana_banana_pro_service")
         if gemini3_pro_service:
-            asyncio.run(gemini3_pro_service.close())
+            safe_close(gemini3_pro_service, "gemini3_pro_service")
         if seedream_service:
-            asyncio.run(seedream_service.close())
+            safe_close(seedream_service, "seedream_service")
         if kling_service:
-            asyncio.run(kling_service.close())
+            safe_close(kling_service, "kling_service")
         if wan_service:
-            asyncio.run(wan_service.close())
+            safe_close(wan_service, "wan_service")
         if hailuo_service:
-            asyncio.run(hailuo_service.close())
+            safe_close(hailuo_service, "hailuo_service")
         if seedance_service:
-            asyncio.run(seedance_service.close())
+            safe_close(seedance_service, "seedance_service")
         if instagram_downloader_service:
-            asyncio.run(instagram_downloader_service.close())
-        asyncio.run(openrouter_service.close())
+            safe_close(instagram_downloader_service, "instagram_downloader_service")
+        if telegram_downloader_service:
+            safe_close(telegram_downloader_service, "telegram_downloader_service")
+        if youtube_downloader_service:
+            safe_close(youtube_downloader_service, "youtube_downloader_service")
+        if yandex_gpt_service:
+            safe_close(yandex_gpt_service, "yandex_gpt_service")
+        if ideogram_service:
+            safe_close(ideogram_service, "ideogram_service")
+        safe_close(openrouter_service, "openrouter_service")
 
 
 if __name__ == "__main__":

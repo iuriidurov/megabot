@@ -12,4 +12,5 @@ replicate==0.34.1
 beautifulsoup4==4.12.3
 lxml==5.1.0
 parth-dl==1.0.1
+yt-dlp>=2024.0.0
 

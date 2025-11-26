@@ -20,6 +20,8 @@ class Settings(BaseModel):
     google_api_key: str = ""  # Опциональный, для Google Custom Search API
     google_search_engine_id: str = ""  # Опциональный, для Google Custom Search API
     weather_api_key: str = ""  # Опциональный, для OpenWeatherMap API
+    yandex_api_key: str = ""  # Опциональный, для Yandex GPT API
+    yandex_folder_id: str = ""  # Опциональный, для Yandex GPT API
     database_url: str = "sqlite+aiosqlite:///./megabot.db"
     logs_path: Path = BASE_DIR / "logs" / "megabot.log"
     whisper_model: str = "base"
@@ -39,6 +41,8 @@ settings = Settings(
     google_api_key=os.getenv("GOOGLE_API_KEY", ""),
     google_search_engine_id=os.getenv("GOOGLE_SEARCH_ENGINE_ID", ""),
     weather_api_key=os.getenv("WEATHER_API_KEY", ""),
+    yandex_api_key=os.getenv("YANDEX_API_KEY", ""),
+    yandex_folder_id=os.getenv("YANDEX_FOLDER_ID", ""),
     database_url=os.getenv("DATABASE_URL", "sqlite+aiosqlite:///./megabot.db"),
 )
 

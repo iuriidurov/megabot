@@ -10,7 +10,7 @@ from pathlib import Path
 import httpx
 
 from loguru import logger
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update, InputFile
 from telegram.constants import ChatAction, ParseMode
 from telegram.error import NetworkError
 from telegram.ext import ContextTypes
@@ -36,6 +36,10 @@ from ..services.seedance_service import SeedanceService, SeedanceTimeoutError
 from ..services.message_classifier import ImageRequest, detect_image_request
 from ..services.openai_service import OpenAIService
 from ..services.instagram_downloader_service import InstagramDownloaderService
+from ..services.telegram_downloader_service import TelegramDownloaderService
+from ..services.youtube_downloader_service import YouTubeDownloaderService
+from ..services.yandex_gpt_service import YandexGPTService
+from ..services.ideogram_service import IdeogramService, IdeogramTimeoutError
 from ..storage.history_repository import HistoryRepository
 from ..config import settings
 from .keyboards import (
@@ -44,7 +48,7 @@ from .keyboards import (
     get_qwen_image_menu, get_flux_menu, get_seedream_menu,
     get_veo_menu, get_sora2_menu, get_search_menu, get_kling_menu, get_wan_menu, get_hailuo_menu, get_seedance_menu, get_grok_video_menu,
     get_audio_menu, get_suno_menu, get_suno_simple_menu, get_suno_model_menu, get_suno_custom_menu, get_suno_vocal_menu, get_suno_upload_cover_menu,
-    get_gemini_nana_menu,
+    get_gemini_nana_menu, get_social_media_menu, get_ideogram_menu,
 )
 
 _URL_PATTERN = re.compile(r"https?://[^\s]+", re.IGNORECASE)
@@ -75,6 +79,10 @@ class MessageProcessor:
         hailuo_service: HailuoService | None = None,
         seedance_service: SeedanceService | None = None,
         instagram_downloader_service: InstagramDownloaderService | None = None,
+        telegram_downloader_service: TelegramDownloaderService | None = None,
+        youtube_downloader_service: YouTubeDownloaderService | None = None,
+        yandex_gpt_service: YandexGPTService | None = None,  # Yandex GPT API
+        ideogram_service: IdeogramService | None = None,  # Ideogram V3 API
     ) -> None:
         self._openai = openai_service
         self._fal = fal_service
@@ -97,6 +105,10 @@ class MessageProcessor:
         self._hailuo = hailuo_service
         self._seedance = seedance_service
         self._instagram_downloader = instagram_downloader_service
+        self._telegram_downloader = telegram_downloader_service
+        self._youtube_downloader = youtube_downloader_service
+        self._yandex_gpt = yandex_gpt_service
+        self._ideogram = ideogram_service
 
     async def _handle_seedream_text(
         self,
@@ -144,6 +156,449 @@ class MessageProcessor:
         except Exception as exc:  # noqa: BLE001
             logger.exception("Seedream edit failed: {}", exc)
             await message.reply_text(f"❌ Не удалось отредактировать изображение Seedream: {exc}")
+
+    async def _start_ideogram_text_to_image_generation(
+        self,
+        chat_id: int,
+        message,
+        params: dict,
+        context: ContextTypes.DEFAULT_TYPE,
+    ) -> None:
+        """Запускает генерацию Ideogram text-to-image с отображением итогового выбора"""
+        prompt = params.get("prompt", "")
+        style = params.get("style", "AUTO")
+        image_size = params.get("image_size", "square_hd")
+        num_images = params.get("num_images", "1")
+        negative_prompt = params.get("negative_prompt", "")
+        
+        # Формируем итоговый выбор
+        summary = "✅ <b>Итоговый выбор:</b>\n\n"
+        summary += f"✅ Промпт: {prompt}\n"
+        summary += f"✅ Стиль изображения: {style}\n"
+        summary += f"✅ Формат изображения: {image_size}\n"
+        summary += f"✅ Количество изображений: {num_images}\n"
+        if negative_prompt:
+            summary += f"✅ Чего не должно быть на изображении: {negative_prompt}\n"
+        
+        await message.reply_text(
+            f"{summary}\n"
+            "Отправляю запрос на генерацию. На это уйдет 1-2 минуты. Скоро пришлю ваше изображение.",
+            parse_mode=ParseMode.HTML,
+        )
+        
+        # Сохраняем последнее сгенерированное изображение для возможности редактирования
+        context.chat_data["ideogram_last_generated_image"] = None
+        
+        # Запускаем генерацию
+        await message.chat.send_action(action=ChatAction.TYPING)
+        try:
+            task_id = await self._ideogram.create_text_to_image_task(
+                prompt=prompt,
+                style=style,
+                image_size=image_size,
+                num_images=num_images,
+                negative_prompt=negative_prompt if negative_prompt else None,
+            )
+            urls = await self._ideogram.wait_for_result(task_id)
+            
+            # Сохраняем первое изображение для возможности редактирования
+            if urls:
+                context.chat_data["ideogram_last_generated_image"] = urls[0]
+            
+            # Отправляем изображения с обработкой таймаутов
+            for i, url in enumerate(urls):
+                try:
+                    await message.reply_photo(url, caption="Готово (Ideogram V3)")
+                except Exception as send_exc:  # noqa: BLE001
+                    # Если таймаут при отправке, пробуем отправить ссылку
+                    error_str = str(send_exc).lower()
+                    if "timeout" in error_str or "timed out" in error_str:
+                        logger.warning(f"Таймаут при отправке фото Ideogram, отправляю ссылку: {url}")
+                        try:
+                            await message.reply_text(
+                                f"🖼️ <b>Изображение {i+1} готово</b>\n\n"
+                                f"<a href=\"{url}\">Открыть изображение</a>",
+                                parse_mode=ParseMode.HTML,
+                                disable_web_page_preview=False,
+                            )
+                        except Exception as link_exc:  # noqa: BLE001
+                            logger.exception("Не удалось отправить ссылку на изображение: {}", link_exc)
+                            await message.reply_text(f"🖼️ Изображение {i+1} готово: {url}")
+                    else:
+                        logger.exception("Ошибка при отправке фото Ideogram: {}", send_exc)
+                        await message.reply_text(f"❌ Не удалось отправить изображение {i+1}: {send_exc}")
+            
+            # Показываем кнопки после генерации
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Да", callback_data="ideogram_repeat:yes")],
+                [InlineKeyboardButton("Нет", callback_data="ideogram_repeat:no")],
+                [InlineKeyboardButton("Хочу изменить изображение", callback_data="ideogram_edit_last")],
+            ])
+            await message.reply_text(
+                "Ваше изображение готово. Хотите повторить с новым промптом?",
+                reply_markup=keyboard,
+            )
+            
+            await self._history.add_message(str(chat_id), "assistant", f"[ideogram_text_to_image] {len(urls)} images")
+        except IdeogramTimeoutError as e:
+            await message.reply_text(f"⏳ Таймаут ожидания результата Ideogram. Task ID: <code>{e.task_id}</code>", parse_mode=ParseMode.HTML)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Ideogram text-to-image failed: {}", exc)
+            await message.reply_text(f"❌ Не удалось сгенерировать изображение Ideogram: {exc}")
+
+    async def _start_ideogram_remix_generation(
+        self,
+        chat_id: int,
+        message,
+        params: dict,
+        context: ContextTypes.DEFAULT_TYPE,
+    ) -> None:
+        """Запускает генерацию Ideogram remix (редактирование)"""
+        prompt = params.get("prompt", "").strip()
+        image_url = params.get("image_url", "").strip()
+        num_images = params.get("num_images", "1")
+        
+        # Проверяем, что все параметры есть
+        if not prompt:
+            await message.reply_text("❌ Ошибка: промпт не указан. Пожалуйста, укажите промпт для редактирования.")
+            logger.error("Ideogram remix: промпт пустой")
+            return
+        
+        if not image_url:
+            await message.reply_text("❌ Ошибка: изображение не загружено. Пожалуйста, загрузите изображение.")
+            logger.error("Ideogram remix: image_url пустой")
+            return
+        
+        logger.info(f"Ideogram remix: prompt='{prompt}', image_url='{image_url[:100]}...', num_images={num_images}")
+        
+        # Формируем итоговый выбор
+        summary = "✅ <b>Итоговый выбор:</b>\n\n"
+        summary += "✅ Изображение загружено\n"
+        summary += f"✅ Промпт: {prompt}\n"
+        summary += f"✅ Количество изображений: {num_images}\n"
+        
+        await message.reply_text(
+            f"{summary}\n"
+            "Отправляю запрос на генерацию. На это уйдет 1-2 минуты. Скоро пришлю ваше изображение.",
+            parse_mode=ParseMode.HTML,
+        )
+        
+        await message.chat.send_action(action=ChatAction.TYPING)
+        try:
+            # Используем меньший strength (0.5 вместо 0.8 по умолчанию) для более заметных изменений
+            task_id = await self._ideogram.create_remix_task(
+                prompt=prompt,
+                image_url=image_url,
+                num_images=num_images,
+                strength=0.5,  # Меньше strength = больше изменений по промпту
+            )
+            logger.info(f"Ideogram remix task created: task_id={task_id}, prompt='{prompt[:100]}...'")
+            urls = await self._ideogram.wait_for_result(task_id)
+            
+            # Сохраняем первое изображение для возможности дальнейшего редактирования
+            if urls:
+                context.chat_data["ideogram_last_generated_image"] = urls[0]
+            
+            # Отправляем изображения с обработкой таймаутов
+            for i, url in enumerate(urls):
+                try:
+                    await message.reply_photo(url, caption="Готово (Ideogram V3 Remix)")
+                except Exception as send_exc:  # noqa: BLE001
+                    # Если таймаут при отправке, пробуем отправить ссылку
+                    error_str = str(send_exc).lower()
+                    if "timeout" in error_str or "timed out" in error_str:
+                        logger.warning(f"Таймаут при отправке фото Ideogram Remix, отправляю ссылку: {url}")
+                        try:
+                            await message.reply_text(
+                                f"🖼️ <b>Изображение {i+1} готово</b>\n\n"
+                                f"<a href=\"{url}\">Открыть изображение</a>",
+                                parse_mode=ParseMode.HTML,
+                                disable_web_page_preview=False,
+                            )
+                        except Exception as link_exc:  # noqa: BLE001
+                            logger.exception("Не удалось отправить ссылку на изображение: {}", link_exc)
+                            await message.reply_text(f"🖼️ Изображение {i+1} готово: {url}")
+                    else:
+                        logger.exception("Ошибка при отправке фото Ideogram Remix: {}", send_exc)
+                        await message.reply_text(f"❌ Не удалось отправить изображение {i+1}: {send_exc}")
+            
+            # Показываем кнопки после генерации
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Новое изображение", callback_data="ideogram_remix_new")],
+                [InlineKeyboardButton("Отредактировать это", callback_data="ideogram_remix_edit_this")],
+                [InlineKeyboardButton("Отредактировать другое", callback_data="ideogram_remix_edit_other")],
+                [InlineKeyboardButton("Вернуться в меню", callback_data="ideogram_remix_back")],
+            ])
+            await message.reply_text(
+                "Ваше изображение готово. Что делаем дальше?",
+                reply_markup=keyboard,
+            )
+            
+            await self._history.add_message(str(chat_id), "assistant", f"[ideogram_remix] {len(urls)} images")
+        except IdeogramTimeoutError as e:
+            await message.reply_text(f"⏳ Таймаут ожидания результата Ideogram. Task ID: <code>{e.task_id}</code>", parse_mode=ParseMode.HTML)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Ideogram remix failed: {}", exc)
+            await message.reply_text(f"❌ Не удалось отредактировать изображение Ideogram: {exc}")
+
+    async def _start_ideogram_character_generation(
+        self,
+        chat_id: int,
+        message,
+        params: dict,
+        context: ContextTypes.DEFAULT_TYPE,
+    ) -> None:
+        """Запускает генерацию Ideogram character (создание AI-персонажа)"""
+        prompt = params.get("prompt", "")
+        reference_image_url = params.get("reference_image_url", "")
+        style = params.get("style", "AUTO")
+        image_size = params.get("image_size", "square_hd")
+        num_images = params.get("num_images", "1")
+        negative_prompt = params.get("negative_prompt", "")
+        
+        # Формируем итоговый выбор
+        summary = "✅ <b>Итоговый выбор:</b>\n\n"
+        summary += "✅ Изображение загружено\n"
+        summary += f"✅ Промпт: {prompt}\n"
+        summary += f"✅ Стиль изображения: {style}\n"
+        summary += f"✅ Формат изображения: {image_size}\n"
+        summary += f"✅ Количество изображений: {num_images}\n"
+        if negative_prompt:
+            summary += f"✅ Чего не должно быть на изображении: {negative_prompt}\n"
+        
+        await message.reply_text(
+            f"{summary}\n"
+            "Отправляю запрос на генерацию. На это уйдет 1-2 минуты. Скоро пришлю ваше изображение.",
+            parse_mode=ParseMode.HTML,
+        )
+        
+        await message.chat.send_action(action=ChatAction.TYPING)
+        try:
+            task_id = await self._ideogram.create_character_task(
+                prompt=prompt,
+                reference_image_urls=[reference_image_url],
+                style=style,
+                image_size=image_size,
+                num_images=num_images,
+                negative_prompt=negative_prompt if negative_prompt else None,
+            )
+            urls = await self._ideogram.wait_for_result(task_id)
+            
+            # Сохраняем первое изображение для возможности редактирования
+            if urls:
+                context.chat_data["ideogram_last_character_image"] = urls[0]
+            
+            # Отправляем изображения с обработкой таймаутов
+            for i, url in enumerate(urls):
+                try:
+                    await message.reply_photo(url, caption="Готово (Ideogram V3 Character)")
+                except Exception as send_exc:  # noqa: BLE001
+                    # Если таймаут при отправке, пробуем отправить ссылку
+                    error_str = str(send_exc).lower()
+                    if "timeout" in error_str or "timed out" in error_str:
+                        logger.warning(f"Таймаут при отправке фото Ideogram Character, отправляю ссылку: {url}")
+                        try:
+                            await message.reply_text(
+                                f"🖼️ <b>Изображение {i+1} готово</b>\n\n"
+                                f"<a href=\"{url}\">Открыть изображение</a>",
+                                parse_mode=ParseMode.HTML,
+                                disable_web_page_preview=False,
+                            )
+                        except Exception as link_exc:  # noqa: BLE001
+                            logger.exception("Не удалось отправить ссылку на изображение: {}", link_exc)
+                            await message.reply_text(f"🖼️ Изображение {i+1} готово: {url}")
+                    else:
+                        logger.exception("Ошибка при отправке фото Ideogram Character: {}", send_exc)
+                        await message.reply_text(f"❌ Не удалось отправить изображение {i+1}: {send_exc}")
+            
+            # Показываем кнопки после генерации
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Новый AI-персонаж", callback_data="ideogram_char_new")],
+                [InlineKeyboardButton("Редактирование AI-персонажа", callback_data="ideogram_char_edit")],
+            ])
+            await message.reply_text(
+                "Ваше изображение готово. Что делаем дальше?",
+                reply_markup=keyboard,
+            )
+            
+            await self._history.add_message(str(chat_id), "assistant", f"[ideogram_character] {len(urls)} images")
+        except IdeogramTimeoutError as e:
+            await message.reply_text(f"⏳ Таймаут ожидания результата Ideogram. Task ID: <code>{e.task_id}</code>", parse_mode=ParseMode.HTML)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Ideogram character failed: {}", exc)
+            await message.reply_text(f"❌ Не удалось создать AI-персонаж Ideogram: {exc}")
+
+    async def _start_ideogram_character_edit_generation(
+        self,
+        chat_id: int,
+        message,
+        params: dict,
+        context: ContextTypes.DEFAULT_TYPE,
+    ) -> None:
+        """Запускает генерацию Ideogram character-edit (изменение AI-персонажа)"""
+        prompt = params.get("prompt", "")
+        character_image_url = params.get("character_image_url", "")
+        reference_image_url = params.get("reference_image_url", "")
+        num_images = params.get("num_images", "1")
+        
+        # Для character-edit нужна маска, но в API документации не указано, как её получить
+        # Используем то же изображение как маску (временное решение)
+        # В реальности маска должна быть загружена пользователем, но для упрощения используем то же изображение
+        mask_url = params.get("mask_url", character_image_url)
+        
+        # Формируем итоговый выбор
+        summary = "✅ <b>Итоговый выбор:</b>\n\n"
+        summary += "✅ AI-персонаж загружен\n"
+        summary += "✅ Референсное изображение загружено\n"
+        summary += f"✅ Промпт: {prompt}\n"
+        summary += f"✅ Стиль: {params.get('style', 'AUTO')}\n"
+        summary += f"✅ Количество изображений: {num_images}\n"
+        
+        await message.reply_text(
+            f"{summary}\n"
+            "Отправляю запрос на генерацию. На это уйдет 1-2 минуты. Скоро пришлю ваше изображение.",
+            parse_mode=ParseMode.HTML,
+        )
+        
+        await message.chat.send_action(action=ChatAction.TYPING)
+        try:
+            task_id = await self._ideogram.create_character_edit_task(
+                prompt=prompt,
+                image_url=character_image_url,
+                mask_url=mask_url,
+                reference_image_urls=[reference_image_url],
+                num_images=num_images,
+            )
+            urls = await self._ideogram.wait_for_result(task_id)
+            
+            # Сохраняем первое изображение для возможности дальнейшего редактирования
+            if urls:
+                context.chat_data["ideogram_last_character_image"] = urls[0]
+            
+            # Отправляем изображения с обработкой таймаутов
+            for i, url in enumerate(urls):
+                try:
+                    await message.reply_photo(url, caption="Готово (Ideogram V3 Character Edit)")
+                except Exception as send_exc:  # noqa: BLE001
+                    # Если таймаут при отправке, пробуем отправить ссылку
+                    error_str = str(send_exc).lower()
+                    if "timeout" in error_str or "timed out" in error_str:
+                        logger.warning(f"Таймаут при отправке фото Ideogram Character Edit, отправляю ссылку: {url}")
+                        try:
+                            await message.reply_text(
+                                f"🖼️ <b>Изображение {i+1} готово</b>\n\n"
+                                f"<a href=\"{url}\">Открыть изображение</a>",
+                                parse_mode=ParseMode.HTML,
+                                disable_web_page_preview=False,
+                            )
+                        except Exception as link_exc:  # noqa: BLE001
+                            logger.exception("Не удалось отправить ссылку на изображение: {}", link_exc)
+                            await message.reply_text(f"🖼️ Изображение {i+1} готово: {url}")
+                    else:
+                        logger.exception("Ошибка при отправке фото Ideogram Character Edit: {}", send_exc)
+                        await message.reply_text(f"❌ Не удалось отправить изображение {i+1}: {send_exc}")
+            
+            # Показываем кнопки после генерации
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Продолжить", callback_data="ideogram_char_edit_continue")],
+                [InlineKeyboardButton("Вернуться в меню", callback_data="ideogram_char_edit_back")],
+            ])
+            await message.reply_text(
+                "Ваше изображение готово. Что делаем дальше?",
+                reply_markup=keyboard,
+            )
+            
+            await self._history.add_message(str(chat_id), "assistant", f"[ideogram_character_edit] {len(urls)} images")
+        except IdeogramTimeoutError as e:
+            await message.reply_text(f"⏳ Таймаут ожидания результата Ideogram. Task ID: <code>{e.task_id}</code>", parse_mode=ParseMode.HTML)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Ideogram character-edit failed: {}", exc)
+            await message.reply_text(f"❌ Не удалось изменить AI-персонаж Ideogram: {exc}")
+
+    async def _start_ideogram_character_remix_generation(
+        self,
+        chat_id: int,
+        message,
+        params: dict,
+        context: ContextTypes.DEFAULT_TYPE,
+    ) -> None:
+        """Запускает генерацию Ideogram character-remix (ремикс AI-персонажа)"""
+        prompt = params.get("prompt", "")
+        character_image_url = params.get("character_image_url", "")
+        reference_image_url = params.get("reference_image_url", "")
+        style = params.get("style", "AUTO")
+        image_size = params.get("image_size", "square_hd")
+        num_images = params.get("num_images", "1")
+        
+        # Формируем итоговый выбор
+        summary = "✅ <b>Итоговый выбор:</b>\n\n"
+        summary += "✅ AI-персонаж загружен\n"
+        summary += "✅ Референсное изображение загружено\n"
+        summary += f"✅ Промпт: {prompt}\n"
+        summary += f"✅ Стиль: {style}\n"
+        summary += f"✅ Количество изображений: {num_images}\n"
+        
+        await message.reply_text(
+            f"{summary}\n"
+            "Отправляю запрос на генерацию. На это уйдет 1-2 минуты. Скоро пришлю ваше изображение.",
+            parse_mode=ParseMode.HTML,
+        )
+        
+        await message.chat.send_action(action=ChatAction.TYPING)
+        try:
+            task_id = await self._ideogram.create_character_remix_task(
+                prompt=prompt,
+                image_url=character_image_url,
+                reference_image_urls=[reference_image_url],
+                style=style,
+                image_size=image_size,
+                num_images=num_images,
+            )
+            urls = await self._ideogram.wait_for_result(task_id)
+            
+            # Сохраняем первое изображение для возможности дальнейшего редактирования
+            if urls:
+                context.chat_data["ideogram_last_character_image"] = urls[0]
+            
+            # Отправляем изображения с обработкой таймаутов
+            for i, url in enumerate(urls):
+                try:
+                    await message.reply_photo(url, caption="Готово (Ideogram V3 Character Remix)")
+                except Exception as send_exc:  # noqa: BLE001
+                    # Если таймаут при отправке, пробуем отправить ссылку
+                    error_str = str(send_exc).lower()
+                    if "timeout" in error_str or "timed out" in error_str:
+                        logger.warning(f"Таймаут при отправке фото Ideogram Character Remix, отправляю ссылку: {url}")
+                        try:
+                            await message.reply_text(
+                                f"🖼️ <b>Изображение {i+1} готово</b>\n\n"
+                                f"<a href=\"{url}\">Открыть изображение</a>",
+                                parse_mode=ParseMode.HTML,
+                                disable_web_page_preview=False,
+                            )
+                        except Exception as link_exc:  # noqa: BLE001
+                            logger.exception("Не удалось отправить ссылку на изображение: {}", link_exc)
+                            await message.reply_text(f"🖼️ Изображение {i+1} готово: {url}")
+                    else:
+                        logger.exception("Ошибка при отправке фото Ideogram Character Remix: {}", send_exc)
+                        await message.reply_text(f"❌ Не удалось отправить изображение {i+1}: {send_exc}")
+            
+            # Показываем кнопки после генерации
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Продолжить", callback_data="ideogram_char_remix_continue")],
+                [InlineKeyboardButton("Вернуться в меню", callback_data="ideogram_char_remix_back")],
+            ])
+            await message.reply_text(
+                "Ваше изображение готово. Что делаем дальше?",
+                reply_markup=keyboard,
+            )
+            
+            await self._history.add_message(str(chat_id), "assistant", f"[ideogram_character_remix] {len(urls)} images")
+        except IdeogramTimeoutError as e:
+            await message.reply_text(f"⏳ Таймаут ожидания результата Ideogram. Task ID: <code>{e.task_id}</code>", parse_mode=ParseMode.HTML)
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Ideogram character-remix failed: {}", exc)
+            await message.reply_text(f"❌ Не удалось сделать ремикс AI-персонажа Ideogram: {exc}")
 
     async def _handle_flux_app_single_image(
         self,
@@ -615,6 +1070,147 @@ class MessageProcessor:
             logger.exception("Grok Imagine image-to-video failed: {}", exc)
             await message.reply_text(f"❌ Не удалось сгенерировать видео Grok Imagine: {exc}")
 
+    async def _send_long_message_in_chunks(self, message, text: str, header: str = "", parse_mode: ParseMode = ParseMode.HTML) -> None:
+        """
+        Отправляет длинное сообщение частями, если оно превышает лимит Telegram.
+        
+        Args:
+            message: Объект сообщения Telegram
+            text: Текст для отправки
+            header: Заголовок сообщения (опционально)
+            parse_mode: Режим парсинга (HTML или None)
+        """
+        # Telegram лимит: 4096 символов для HTML-сообщений
+        # Оставляем запас для заголовка и форматирования
+        max_length = 4000
+        
+        # Экранируем HTML-теги в ответе, чтобы избежать ошибок парсинга
+        escaped_text = text
+        if parse_mode == ParseMode.HTML:
+            # Заменяем HTML-теги на переносы строк или удаляем их
+            escaped_text = re.sub(r'<br\s*/?>', '\n', escaped_text, flags=re.IGNORECASE)
+            escaped_text = re.sub(r'</?p[^>]*>', '\n', escaped_text, flags=re.IGNORECASE)
+            escaped_text = re.sub(r'</?div[^>]*>', '\n', escaped_text, flags=re.IGNORECASE)
+            # Экранируем оставшиеся HTML-теги
+            escaped_text = html.escape(escaped_text)
+            # Убираем лишние переносы строк
+            escaped_text = re.sub(r'\n{3,}', '\n\n', escaped_text)
+        
+        # Формируем полное сообщение с заголовком
+        if header:
+            full_message = f"{header}{escaped_text}"
+        else:
+            full_message = escaped_text
+        
+        try:
+            if len(full_message) > max_length:
+                # Разбиваем на части
+                if header:
+                    await message.reply_text(
+                        header,
+                        parse_mode=parse_mode,
+                    )
+                
+                # Разбиваем текст на части по предложениям/абзацам
+                parts = []
+                current_part = ""
+                
+                # Разбиваем по абзацам (двойной перенос строки)
+                paragraphs = escaped_text.split('\n\n')
+                
+                for para in paragraphs:
+                    if len(current_part) + len(para) + 2 > max_length:
+                        if current_part:
+                            parts.append(current_part.strip())
+                        current_part = para
+                    else:
+                        if current_part:
+                            current_part += '\n\n' + para
+                        else:
+                            current_part = para
+                
+                if current_part:
+                    parts.append(current_part.strip())
+                
+                # Отправляем каждую часть
+                for i, part in enumerate(parts, 1):
+                    if len(parts) > 1:
+                        part = f"<i>(Часть {i}/{len(parts)})</i>\n\n{part}" if parse_mode == ParseMode.HTML else f"(Часть {i}/{len(parts)})\n\n{part}"
+                    await message.reply_text(
+                        part,
+                        parse_mode=parse_mode,
+                    )
+                    # Небольшая задержка между частями
+                    if i < len(parts):
+                        await asyncio.sleep(0.5)
+            else:
+                await message.reply_text(
+                    full_message,
+                    parse_mode=parse_mode,
+                )
+        except NetworkError as network_exc:
+            logger.exception("Network error while sending message: {}", network_exc)
+            # Пробуем отправить упрощенное сообщение
+            try:
+                error_msg = "✅ Генерация завершена, но возникла проблема с отправкой полного ответа.\n\nПопробуйте запросить ответ еще раз или сократить запрос."
+                if header:
+                    error_msg = f"{header}{error_msg}"
+                await message.reply_text(
+                    error_msg,
+                    parse_mode=parse_mode,
+                )
+            except Exception:
+                logger.exception("Failed to send error message")
+        except Exception as send_exc:
+            logger.exception("Error sending message: {}", send_exc)
+            # Пробуем отправить упрощенное сообщение
+            try:
+                error_msg = f"✅ Генерация завершена, но возникла ошибка при отправке ответа: {send_exc}"
+                if header:
+                    error_msg = f"{header}{error_msg}"
+                await message.reply_text(
+                    error_msg,
+                    parse_mode=parse_mode,
+                )
+            except Exception:
+                logger.exception("Failed to send error message")
+
+    async def _handle_yandex_gpt_request(
+        self,
+        chat_id: int,
+        message,
+        prompt: str,
+    ) -> None:
+        """
+        Обрабатывает запрос к Yandex GPT.
+        
+        Args:
+            chat_id: ID чата
+            message: Объект сообщения Telegram
+            prompt: Текст промпта
+        """
+        if not self._yandex_gpt:
+            await message.reply_text("❌ Yandex GPT недоступен. Проверьте настройки YANDEX_API_KEY и YANDEX_FOLDER_ID.")
+            return
+        
+        await message.chat.send_action(action=ChatAction.TYPING)
+        
+        try:
+            # Отправляем запрос в Yandex GPT
+            response = await self._yandex_gpt.ask(prompt)
+            
+            # Сохраняем в историю
+            await self._history.add_message(str(chat_id), "user", prompt)
+            await self._history.add_message(str(chat_id), "assistant", response)
+            
+            # Отправляем ответ пользователю
+            header = "🤖 <b>Yandex GPT</b>\n\n"
+            await self._send_long_message_in_chunks(message, response, header=header, parse_mode=ParseMode.HTML)
+            
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("Yandex GPT request failed: {}", exc)
+            await message.reply_text(f"❌ Ошибка при обработке запроса Yandex GPT: {str(exc)}")
+
     async def _handle_gemini3_pro_request(
         self,
         chat_id: int,
@@ -974,10 +1570,423 @@ class MessageProcessor:
         mode = context.chat_data.get("image_mode")
         video_mode = context.chat_data.get("video_mode")
         gemini_mode = context.chat_data.get("gemini_mode")
+        yandex_mode = context.chat_data.get("yandex_mode")
         search_mode = context.chat_data.get("search_mode", False)
+        ideogram_mode = context.chat_data.get("ideogram_mode")
         current_model = context.chat_data.get("image_model", "nano-banana")
         current_video_model = context.chat_data.get("video_model")
         prompt_mode = context.chat_data.get("prompt_mode")
+        
+        # Обработка режимов Ideogram (должна быть первой, чтобы не перехватывалась другими обработчиками)
+        if ideogram_mode:
+            params = context.chat_data.get("ideogram_params", {})
+            step = params.get("step", "prompt")
+            
+            if ideogram_mode == "ideogram_text_to_image":
+                if step == "prompt":
+                    # Ожидаем промпт
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Напишите промпт, какое изображение хотите получить.")
+                        return
+                    params["prompt"] = user_message
+                    params["step"] = "style"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("AUTO", callback_data="ideogram_style:AUTO")],
+                        [InlineKeyboardButton("GENERAL", callback_data="ideogram_style:GENERAL")],
+                        [InlineKeyboardButton("REALISTIC", callback_data="ideogram_style:REALISTIC")],
+                        [InlineKeyboardButton("DESIGN", callback_data="ideogram_style:DESIGN")],
+                    ])
+                    await message.reply_text("Выберите стиль", reply_markup=keyboard)
+                    return
+                elif step == "negative_prompt":
+                    # Получаем negative prompt
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Напишите, чего не должно быть на изображении.")
+                        return
+                    params["negative_prompt"] = user_message
+                    context.chat_data["ideogram_params"] = params
+                    await self._start_ideogram_text_to_image_generation(chat.id, message, params, context)
+                    return
+                else:
+                    # На других шагах ждем callback'и
+                    await message.reply_text("Пожалуйста, используйте кнопки для выбора параметров.")
+                    return
+            
+            elif ideogram_mode == "ideogram_remix":
+                # Редактирование (remix)
+                if step == "prompt":
+                    # Ожидаем промпт (изображение уже есть в params)
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Напишите промпт, какое изображение хотите получить.")
+                        return
+                    params["prompt"] = user_message
+                    params["step"] = "num_images"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("1", callback_data="ideogram_remix_num:1"),
+                         InlineKeyboardButton("2", callback_data="ideogram_remix_num:2")],
+                        [InlineKeyboardButton("3", callback_data="ideogram_remix_num:3"),
+                         InlineKeyboardButton("4", callback_data="ideogram_remix_num:4")],
+                    ])
+                    await message.reply_text("Выберите количество изображений", reply_markup=keyboard)
+                    return
+                elif step == "waiting_image":
+                    # Ожидаем изображение и промпт
+                    # Проверяем, что уже есть в params
+                    existing_image = params.get("image_url")
+                    existing_prompt = params.get("prompt")
+                    
+                    # Получаем изображение из текущего сообщения, если есть
+                    telegram_urls = []
+                    if message.photo or getattr(message, "document", None):
+                        telegram_urls = await self._extract_image_urls(message, context)
+                    
+                    # Обновляем изображение, если оно есть в сообщении
+                    if telegram_urls:
+                        params["image_url"] = telegram_urls[0]
+                        existing_image = telegram_urls[0]
+                    
+                    # Обновляем промпт, если он есть в сообщении
+                    if user_message and user_message.strip():
+                        params["prompt"] = user_message
+                        existing_prompt = user_message
+                    
+                    # Проверяем, что есть и изображение, и промпт
+                    if not existing_image:
+                        if not existing_prompt:
+                            await message.reply_text("Загрузите ваше изображение и напишите промпт, как вы хотите его изменить.")
+                        else:
+                            await message.reply_text("Теперь загрузите изображение.")
+                        context.chat_data["ideogram_params"] = params
+                        return
+                    
+                    if not existing_prompt:
+                        await message.reply_text("Теперь напишите промпт, как вы хотите изменить изображение.")
+                        context.chat_data["ideogram_params"] = params
+                        return
+                    
+                    # Есть и изображение, и промпт - переходим к следующему шагу
+                    params["step"] = "num_images"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("1", callback_data="ideogram_remix_num:1"),
+                         InlineKeyboardButton("2", callback_data="ideogram_remix_num:2")],
+                        [InlineKeyboardButton("3", callback_data="ideogram_remix_num:3"),
+                         InlineKeyboardButton("4", callback_data="ideogram_remix_num:4")],
+                    ])
+                    await message.reply_text("Выберите количество изображений", reply_markup=keyboard)
+                    return
+                else:
+                    await message.reply_text("Пожалуйста, используйте кнопки для выбора параметров.")
+                    return
+            
+            elif ideogram_mode == "ideogram_character":
+                # Создать AI-персонаж
+                if step == "waiting_image_prompt":
+                    # Ожидаем изображение и промпт
+                    # Проверяем, что уже есть в params
+                    existing_image = params.get("reference_image_url")
+                    existing_prompt = params.get("prompt")
+                    
+                    # Получаем изображение из текущего сообщения, если есть
+                    telegram_urls = []
+                    if message.photo or getattr(message, "document", None):
+                        telegram_urls = await self._extract_image_urls(message, context)
+                    
+                    # Обновляем изображение, если оно есть в сообщении
+                    if telegram_urls:
+                        params["reference_image_url"] = telegram_urls[0]
+                        existing_image = telegram_urls[0]
+                    
+                    # Обновляем промпт, если он есть в сообщении
+                    if user_message and user_message.strip():
+                        params["prompt"] = user_message
+                        existing_prompt = user_message
+                    
+                    # Проверяем, что есть и изображение, и промпт
+                    if not existing_image:
+                        if not existing_prompt:
+                            await message.reply_text("Загрузите изображение человека, для которого хотите создать AI-персонаж. Опишите изображение, которое хотите получить со своим AI-персонажем.")
+                        else:
+                            await message.reply_text("Теперь загрузите изображение человека.")
+                        context.chat_data["ideogram_params"] = params
+                        return
+                    
+                    if not existing_prompt:
+                        await message.reply_text("Теперь опишите изображение, которое хотите получить со своим AI-персонажем.")
+                        context.chat_data["ideogram_params"] = params
+                        return
+                    
+                    # Есть и изображение, и промпт - переходим к следующему шагу
+                    params["step"] = "style"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("AUTO", callback_data="ideogram_char_style:AUTO")],
+                        [InlineKeyboardButton("REALISTIC", callback_data="ideogram_char_style:REALISTIC")],
+                        [InlineKeyboardButton("FICTION", callback_data="ideogram_char_style:FICTION")],
+                    ])
+                    await message.reply_text("Выберите стиль", reply_markup=keyboard)
+                    return
+                elif step == "negative_prompt":
+                    # Получаем negative prompt
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Напишите, чего не должно быть на изображении.")
+                        return
+                    params["negative_prompt"] = user_message
+                    context.chat_data["ideogram_params"] = params
+                    await self._start_ideogram_character_generation(chat.id, message, params, context)
+                    return
+                else:
+                    await message.reply_text("Пожалуйста, используйте кнопки для выбора параметров.")
+                    return
+            
+            elif ideogram_mode == "ideogram_character_edit":
+                # Изменить AI-персонаж
+                if step == "waiting_character_image":
+                    # Ожидаем изображение AI-персонажа
+                    telegram_urls = await self._extract_image_urls(message, context)
+                    if not telegram_urls:
+                        await message.reply_text("Загрузите вашего AI-персонажа")
+                        return
+                    params["character_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_reference_image"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Загрузите референсное изображение для изменения AI-персонажа")
+                    return
+                elif step == "waiting_reference_image":
+                    # Ожидаем референсное изображение
+                    telegram_urls = await self._extract_image_urls(message, context)
+                    if not telegram_urls:
+                        await message.reply_text("Загрузите референсное изображение для изменения AI-персонажа")
+                        return
+                    params["reference_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_prompt"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Опишите итоговое изображение, которое хотите получить.")
+                    return
+                elif step == "waiting_prompt":
+                    # Ожидаем промпт
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Опишите итоговое изображение, которое хотите получить.")
+                        return
+                    params["prompt"] = user_message
+                    params["step"] = "num_images"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("1", callback_data="ideogram_char_edit_num:1"),
+                         InlineKeyboardButton("2", callback_data="ideogram_char_edit_num:2")],
+                        [InlineKeyboardButton("3", callback_data="ideogram_char_edit_num:3"),
+                         InlineKeyboardButton("4", callback_data="ideogram_char_edit_num:4")],
+                    ])
+                    await message.reply_text("Выберите количество изображений", reply_markup=keyboard)
+                    return
+                elif step == "prompt":
+                    # Если пользователь только что сгенерировал персонажа и решил его отредактировать
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+                        return
+                    params["prompt"] = user_message
+                    params["step"] = "num_images"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("1", callback_data="ideogram_char_edit_num:1"),
+                         InlineKeyboardButton("2", callback_data="ideogram_char_edit_num:2")],
+                        [InlineKeyboardButton("3", callback_data="ideogram_char_edit_num:3"),
+                         InlineKeyboardButton("4", callback_data="ideogram_char_edit_num:4")],
+                    ])
+                    await message.reply_text("Выберите количество изображений", reply_markup=keyboard)
+                    return
+                else:
+                    await message.reply_text("Пожалуйста, используйте кнопки для выбора параметров.")
+                    return
+            
+            elif ideogram_mode == "ideogram_character_remix":
+                # Ремикс AI-персонажа
+                if step == "prompt":
+                    # Если пользователь только что сгенерировал персонажа и решил его отредактировать
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+                        return
+                    params["prompt"] = user_message
+                    params["step"] = "num_images"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("1", callback_data="ideogram_char_remix_num:1"),
+                         InlineKeyboardButton("2", callback_data="ideogram_char_remix_num:2")],
+                        [InlineKeyboardButton("3", callback_data="ideogram_char_remix_num:3"),
+                         InlineKeyboardButton("4", callback_data="ideogram_char_remix_num:4")],
+                    ])
+                    await message.reply_text("Выберите количество изображений", reply_markup=keyboard)
+                    return
+                elif step == "waiting_character_image":
+                    # Ожидаем изображение AI-персонажа
+                    telegram_urls = await self._extract_image_urls(message, context)
+                    if not telegram_urls:
+                        await message.reply_text("Загрузите вашего AI-персонажа")
+                        return
+                    params["character_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_reference_image"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Загрузите референсное изображение для изменения AI-персонажа")
+                    return
+                elif step == "waiting_reference_image":
+                    # Ожидаем референсное изображение
+                    telegram_urls = await self._extract_image_urls(message, context)
+                    if not telegram_urls:
+                        await message.reply_text("Загрузите референсное изображение для изменения AI-персонажа")
+                        return
+                    params["reference_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_prompt"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Опишите итоговое изображение, которое хотите получить.")
+                    return
+                elif step == "waiting_prompt":
+                    # Ожидаем промпт
+                    if not user_message or not user_message.strip():
+                        await message.reply_text("Опишите итоговое изображение, которое хотите получить.")
+                        return
+                    params["prompt"] = user_message
+                    params["step"] = "num_images"
+                    context.chat_data["ideogram_params"] = params
+                    
+                    keyboard = InlineKeyboardMarkup([
+                        [InlineKeyboardButton("1", callback_data="ideogram_char_remix_num:1"),
+                         InlineKeyboardButton("2", callback_data="ideogram_char_remix_num:2")],
+                        [InlineKeyboardButton("3", callback_data="ideogram_char_remix_num:3"),
+                         InlineKeyboardButton("4", callback_data="ideogram_char_remix_num:4")],
+                    ])
+                    await message.reply_text("Выберите количество изображений", reply_markup=keyboard)
+                    return
+                else:
+                    await message.reply_text("Пожалуйста, используйте кнопки для выбора параметров.")
+                    return
+
+        # Обработка изображений в режимах Ideogram (должна быть перед другими обработчиками изображений)
+        if ideogram_mode:
+            params = context.chat_data.get("ideogram_params", {})
+            step = params.get("step", "")
+            
+            # Проверяем, есть ли изображение в сообщении
+            telegram_urls = []
+            if message.photo or getattr(message, "document", None):
+                telegram_urls = await self._extract_image_urls(message, context)
+            
+            # Обработка изображений для ideogram_remix уже происходит в блоке выше (для текстовых сообщений)
+            # Здесь обрабатываем только случаи, когда приходит только изображение без текста
+            if ideogram_mode == "ideogram_remix" and step == "waiting_image":
+                # Проверяем, что уже есть в params
+                existing_image = params.get("image_url")
+                existing_prompt = params.get("prompt")
+                
+                # Если есть только изображение в сообщении, но нет текста
+                if telegram_urls and not user_message:
+                    params["image_url"] = telegram_urls[0]
+                    context.chat_data["ideogram_params"] = params
+                    if not existing_prompt:
+                        await message.reply_text("Теперь напишите промпт, как вы хотите изменить изображение.")
+                    return
+                # Если есть и изображение, и промпт уже в params - не обрабатываем здесь, обработается в блоке выше
+                if existing_image and existing_prompt:
+                    return
+            
+            # Обработка изображений для ideogram_character уже происходит в блоке выше
+            # Здесь обрабатываем только случаи, когда приходит только изображение без текста
+            elif ideogram_mode == "ideogram_character" and step == "waiting_image_prompt":
+                # Проверяем, что уже есть в params
+                existing_image = params.get("reference_image_url")
+                existing_prompt = params.get("prompt")
+                
+                # Если есть только изображение в сообщении, но нет текста
+                if telegram_urls and not user_message:
+                    params["reference_image_url"] = telegram_urls[0]
+                    context.chat_data["ideogram_params"] = params
+                    if not existing_prompt:
+                        await message.reply_text("Теперь опишите изображение, которое хотите получить со своим AI-персонажем.")
+                    return
+                # Если есть и изображение, и промпт уже в params - не обрабатываем здесь, обработается в блоке выше
+                if existing_image and existing_prompt:
+                    return
+            
+            elif ideogram_mode == "ideogram_character_edit":
+                if step == "waiting_character_image" and telegram_urls:
+                    params["character_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_reference_image"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Загрузите референсное изображение для изменения AI-персонажа")
+                    return
+                elif step == "waiting_reference_image" and telegram_urls:
+                    params["reference_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_prompt"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Опишите итоговое изображение, которое хотите получить.")
+                    return
+            
+            elif ideogram_mode == "ideogram_character_remix":
+                if step == "waiting_character_image" and telegram_urls:
+                    params["character_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_reference_image"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Загрузите референсное изображение для изменения AI-персонажа")
+                    return
+                elif step == "waiting_reference_image" and telegram_urls:
+                    params["reference_image_url"] = telegram_urls[0]
+                    params["step"] = "waiting_prompt"
+                    context.chat_data["ideogram_params"] = params
+                    await message.reply_text("Опишите итоговое изображение, которое хотите получить.")
+                    return
+
+        # Обработка Nana Banana Pro (проверяем ПЕРЕД Gemini 3 Pro, чтобы запросы шли в правильное место)
+        if mode == "nana_banana_pro":
+            # Одиночное изображение или только текст
+            telegram_urls: list[str] = []
+            if message.photo or getattr(message, "document", None):
+                telegram_urls = await self._extract_image_urls(message, context)
+            
+            # Проверяем, есть ли сохраненные изображения из предыдущих сообщений
+            pending_images = context.chat_data.get("nana_banana_pro_pending_images", [])
+            image_sources = urls_from_text + telegram_urls + pending_images
+            
+            description = cleaned_text or user_message
+            
+            # Если есть изображения, но нет текста - сохраняем изображения
+            if image_sources and not description:
+                if "nana_banana_pro_pending_images" not in context.chat_data:
+                    context.chat_data["nana_banana_pro_pending_images"] = []
+                new_images = (urls_from_text + telegram_urls)[:8]
+                context.chat_data["nana_banana_pro_pending_images"].extend(new_images)
+                # Ограничиваем до 8 изображений
+                context.chat_data["nana_banana_pro_pending_images"] = context.chat_data["nana_banana_pro_pending_images"][:8]
+                await message.reply_text("Изображения получены. Теперь отправь текстовое описание (промпт) для генерации.")
+                return
+
+            # Если нет текста и нет изображений - просим описать
+            if not description:
+                await message.reply_text("Пожалуйста, опиши, что нужно нарисовать.")
+                return
+
+            image_request = detect_image_request(description, force=True)
+            if not image_request:
+                await message.reply_text("Добавь чуть больше деталей или уточни стиль/формат.")
+                return
+
+            image_request.prompt = description
+            # Если есть изображения, используем их как референс (до 8 изображений)
+            if image_sources:
+                image_request.image_urls = image_sources[:8]
+            
+            await self._history.add_message(str(chat.id), "user", user_message)
+            await self._handle_image_request(chat.id, message, image_request, model=current_model, context=context)
+            # Очищаем сохраненные изображения после использования
+            context.chat_data.pop("nana_banana_pro_pending_images", None)
+            return
 
         # Обработка Gemini 3 Pro
         if gemini_mode == "gemini3_pro":
@@ -1163,6 +2172,21 @@ class MessageProcessor:
             context.chat_data.pop("gemini3_pro_pending_images", None)
             context.chat_data.pop("gemini3_pro_pending_videos", None)
             context.chat_data.pop("gemini3_pro_pending_audio", None)
+            return
+
+        # Обработка Yandex GPT
+        if yandex_mode == "yandex_gpt":
+            if not self._yandex_gpt:
+                await message.reply_text("❌ Yandex GPT недоступен. Проверьте настройки YANDEX_API_KEY и YANDEX_FOLDER_ID.")
+                return
+            
+            # Если нет текста - просим отправить запрос
+            if not user_message:
+                await message.reply_text("Пожалуйста, отправьте текстовый запрос для Yandex GPT.")
+                return
+            
+            # Обрабатываем запрос
+            await self._handle_yandex_gpt_request(chat.id, message, user_message)
             return
 
         # Обработка Flux Kontext Pro (редактирование изображений)
@@ -1905,114 +2929,7 @@ class MessageProcessor:
             await self._handle_grok_upscale(chat.id, message, task_id)
             return
 
-        if mode in {"text_to_image", "nano_text", "gpt_text", "grok_text", "qwen_text", "flux_text", "seedream_text", "nana_banana_pro"}:
-            if mode == "nana_banana_pro":
-                # Обработка Nana Banana Pro (поддерживает text-to-image и image-to-image)
-                media_group_id = getattr(message, "media_group_id", None)
-                
-                # Если это медиагруппа, аккумулируем изображения
-                if media_group_id:
-                    if "media_group_data" not in context.chat_data:
-                        context.chat_data["media_group_data"] = {}
-                    if media_group_id not in context.chat_data["media_group_data"]:
-                        context.chat_data["media_group_data"][media_group_id] = {"urls": [], "text": "", "processed": False}
-                    
-                    group_data = context.chat_data["media_group_data"][media_group_id]
-                    
-                    # Извлекаем и сохраняем URL изображений
-                    if message.photo or getattr(message, "document", None):
-                        telegram_urls = await self._extract_image_urls(message, context)
-                        group_data["urls"].extend(telegram_urls)
-                    
-                    # Сохраняем текст из подписи
-                    if user_message and not group_data["text"]:
-                        group_data["text"] = user_message
-                    
-                    # Пропускаем, если уже обрабатывается
-                    if group_data["processed"]:
-                        return
-                    
-                    # Помечаем как обрабатываемое
-                    group_data["processed"] = True
-                    
-                    # Ждем немного, чтобы накопились другие сообщения в группе
-                    await asyncio.sleep(0.5)
-                    
-                    # Проверяем накопленные данные
-                    accumulated_urls = group_data["urls"]
-                    stored_text = group_data["text"]
-                    
-                    # Если есть изображения, но нет текста - сохраняем изображения для последующего использования
-                    if accumulated_urls and not stored_text:
-                        # Сохраняем изображения в контексте для режима nana_banana_pro
-                        if "nana_banana_pro_pending_images" not in context.chat_data:
-                            context.chat_data["nana_banana_pro_pending_images"] = []
-                        context.chat_data["nana_banana_pro_pending_images"].extend(accumulated_urls[:8])
-                        await message.reply_text("Изображения получены. Теперь отправь текстовое описание (промпт) для генерации.")
-                        return
-                    
-                    # Обрабатываем, если есть и изображения, и текст
-                    if accumulated_urls and stored_text:
-                        image_sources = urls_from_text + accumulated_urls
-                        description = cleaned_text if cleaned_text else stored_text
-                        
-                        image_request = detect_image_request(description, force=True)
-                        if not image_request:
-                            await message.reply_text("Добавь чуть больше деталей или уточни стиль/формат.")
-                            return
-                        
-                        image_request.prompt = description
-                        image_request.image_urls = image_sources[:8]
-                        
-                        await self._history.add_message(str(chat.id), "user", stored_text)
-                        await self._handle_image_request(chat.id, message, image_request, model=current_model, context=context)
-                        # Очищаем сохраненные изображения после использования
-                        context.chat_data.pop("nana_banana_pro_pending_images", None)
-                    return
-
-                # Одиночное изображение или только текст
-                telegram_urls: list[str] = []
-                if message.photo or getattr(message, "document", None):
-                    telegram_urls = await self._extract_image_urls(message, context)
-                
-                # Проверяем, есть ли сохраненные изображения из предыдущих сообщений
-                pending_images = context.chat_data.get("nana_banana_pro_pending_images", [])
-                image_sources = urls_from_text + telegram_urls + pending_images
-                
-                description = cleaned_text or user_message
-                
-                # Если есть изображения, но нет текста - сохраняем изображения
-                if image_sources and not description:
-                    if "nana_banana_pro_pending_images" not in context.chat_data:
-                        context.chat_data["nana_banana_pro_pending_images"] = []
-                    new_images = (urls_from_text + telegram_urls)[:8]
-                    context.chat_data["nana_banana_pro_pending_images"].extend(new_images)
-                    # Ограничиваем до 8 изображений
-                    context.chat_data["nana_banana_pro_pending_images"] = context.chat_data["nana_banana_pro_pending_images"][:8]
-                    await message.reply_text("Изображения получены. Теперь отправь текстовое описание (промпт) для генерации.")
-                return
-
-                # Если нет текста и нет изображений - просим описать
-                if not description:
-                    await message.reply_text("Пожалуйста, опиши, что нужно нарисовать.")
-                return
-
-                image_request = detect_image_request(description, force=True)
-                if not image_request:
-                    await message.reply_text("Добавь чуть больше деталей или уточни стиль/формат.")
-                    return
-
-                image_request.prompt = description
-                # Если есть изображения, используем их как референс (до 8 изображений)
-                if image_sources:
-                    image_request.image_urls = image_sources[:8]
-                
-                await self._history.add_message(str(chat.id), "user", user_message)
-                await self._handle_image_request(chat.id, message, image_request, model=current_model, context=context)
-                # Очищаем сохраненные изображения после использования
-                context.chat_data.pop("nana_banana_pro_pending_images", None)
-                return
-
+        if mode in {"text_to_image", "nano_text", "gpt_text", "grok_text", "qwen_text", "flux_text", "seedream_text"}:
             # Обработка других режимов (seedream_text и т.д.)
             description = cleaned_text or user_message
             if not description:
@@ -2022,17 +2939,18 @@ class MessageProcessor:
             if mode == "seedream_text":
                 await self._history.add_message(str(chat.id), "user", user_message)
                 await self._handle_seedream_text(chat.id, message, description)
+                return
             else:
                 image_request = detect_image_request(description, force=True)
                 if not image_request:
                     await message.reply_text("Добавь чуть больше деталей или уточни стиль/формат.")
-                return
+                    return
 
                 image_request.prompt = description
                 # Не сбрасываем режим, чтобы пользователь мог продолжить генерацию
                 await self._history.add_message(str(chat.id), "user", user_message)
                 await self._handle_image_request(chat.id, message, image_request, model=current_model, context=context)
-                return
+            return
 
         # Обработка генерации видео (veo_transition, veo_reference, veo_extend, sora2)
             if video_mode == "veo_transition":
@@ -2387,63 +3305,356 @@ class MessageProcessor:
             await self._history.add_message(str(chat.id), "user", f"Instagram: {instagram_url}")
             await self._handle_instagram_request(chat.id, message, instagram_url)
             return
+        
+        telegram_mode = context.chat_data.get("telegram_mode", False)
+        if telegram_mode:
+            if not self._telegram_downloader:
+                await message.reply_text("❌ Telegram Downloader недоступен.")
+                return
+            
+            # Ищем Telegram URL в сообщении
+            telegram_urls = [url for url in urls_from_text if self._telegram_downloader.is_telegram_url(url)]
+            
+            if not telegram_urls:
+                await message.reply_text(
+                    "💬 <b>Telegram Downloader</b>\n\n"
+                    "Пожалуйста, отправь ссылку на сообщение в Telegram.\n\n"
+                    "Формат ссылок:\n"
+                    "• https://t.me/username/123 (публичные каналы/группы)\n"
+                    "• https://t.me/c/chat_id/message_id (приватные каналы/группы)\n\n"
+                    "<b>Важно:</b> Бот должен быть участником канала/группы.",
+                    parse_mode=ParseMode.HTML,
+                )
+                return
+            
+            # Обрабатываем первый найденный Telegram URL
+            telegram_url = telegram_urls[0]
+            await self._history.add_message(str(chat.id), "user", f"Telegram: {telegram_url}")
+            await self._handle_telegram_request(chat.id, message, telegram_url, context)
+            return
+        
+        # Обработка YouTube
+        youtube_mode = context.chat_data.get("youtube_mode", False)
+        if youtube_mode:
+            if not self._youtube_downloader:
+                await message.reply_text("❌ YouTube Downloader недоступен. Проверьте установку yt-dlp.")
+                return
+            
+            # Ищем YouTube URL в сообщении
+            youtube_urls = [url for url in urls_from_text if self._youtube_downloader.is_youtube_url(url)]
+            
+            if not youtube_urls:
+                await message.reply_text(
+                    "📺 <b>YouTube Downloader</b>\n\n"
+                    "Пожалуйста, отправь ссылку на YouTube видео.\n\n"
+                    "Примеры:\n"
+                    "• https://www.youtube.com/watch?v=VIDEO_ID\n"
+                    "• https://youtu.be/VIDEO_ID\n"
+                    "• https://www.youtube.com/shorts/VIDEO_ID",
+                    parse_mode=ParseMode.HTML,
+                )
+                return
+            
+            # Обрабатываем первый найденный YouTube URL
+            youtube_url = youtube_urls[0]
+            await self._history.add_message(str(chat.id), "user", f"YouTube: {youtube_url}")
+            await self._handle_youtube_request(chat.id, message, youtube_url)
+            return
 
         # Обработка Upload And Cover Audio (Suno)
         audio_mode = context.chat_data.get("audio_mode")
         if audio_mode == "suno_upload_cover":
-            # СНАЧАЛА обрабатываем ввод параметров (если пользователь вводит текст)
-            waiting_for = context.chat_data.get("suno_upload_cover_waiting_for")
+            # Определяем текущий шаг
+            step_name, step_message = self._get_suno_upload_cover_next_step(context)
             
-            if waiting_for == "text":
-                context.chat_data["suno_upload_cover_text"] = user_message
-                context.chat_data["suno_upload_cover_waiting_for"] = None
+            # Обработка аудио файла (шаг 1)
+            if step_name == "audio":
+                audio_file_id = None
+                if message.audio:
+                    audio_file_id = message.audio.file_id
+                elif message.document and message.document.mime_type and message.document.mime_type.startswith("audio/"):
+                    audio_file_id = message.document.file_id
+                elif message.voice:
+                    audio_file_id = message.voice.file_id
+                
+                if audio_file_id:
+                    # Проверяем длительность аудио (до 8 минут = 480 секунд)
+                    audio_duration = None
+                    if message.audio:
+                        audio_duration = message.audio.duration
+                    elif message.voice:
+                        audio_duration = message.voice.duration
+                    
+                    if audio_duration and audio_duration > 480:  # 8 минут = 480 секунд
+                        minutes = audio_duration // 60
+                        seconds = audio_duration % 60
+                        await message.reply_text(
+                            f"❌ <b>Аудио файл слишком длинный</b>\n\n"
+                            f"Длительность вашего файла: {minutes}:{seconds:02d}\n"
+                            f"Максимальная длительность: 8 минут (8:00)\n\n"
+                            f"Пожалуйста, загрузите более короткий файл.",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                    
+                    audio_url = await self._get_telegram_file_url(audio_file_id, context)
+                    if audio_url:
+                        duration_text = ""
+                        if audio_duration:
+                            minutes = audio_duration // 60
+                            seconds = audio_duration % 60
+                            duration_text = f"\nДлительность: {minutes}:{seconds:02d}"
+                        
+                        context.chat_data["suno_upload_cover_audio_url"] = audio_url
+                        # Показываем следующий шаг
+                        next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                        await message.reply_text(
+                            f"✅ <b>Аудио файл загружен</b>{duration_text}\n\n"
+                            f"{next_step_message}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                    else:
+                        await message.reply_text(
+                            "❌ <b>Не удалось получить URL аудио файла</b>\n\n"
+                            "Попробуйте загрузить файл еще раз.",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                else:
+                    # Пользователь отправил текст вместо аудио файла
+                    await message.reply_text(
+                        f"{step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+            
+            # Обработка модели (шаг 2)
+            elif step_name == "model":
+                if user_message and user_message.strip():
+                    model = user_message.strip().upper()
+                    valid_models = ["V3_5", "V4", "V4_5", "V4_5PLUS", "V5"]
+                    if model in valid_models:
+                        context.chat_data["suno_upload_cover_model"] = model
+                        # Показываем следующий шаг
+                        next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                        await message.reply_text(
+                            f"✅ <b>Модель сохранена: {model}</b>\n\n"
+                            f"{next_step_message}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                    else:
+                        await message.reply_text(
+                            f"⚠️ <b>Неверная модель</b>\n\n"
+                            f"Доступные модели: V3_5, V4, V4_5, V4_5PLUS, V5\n\n"
+                            f"{step_message}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                else:
+                    await message.reply_text(
+                        f"{step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+            
+            # Обработка стилей (шаг 3)
+            elif step_name == "style":
+                if user_message and user_message.strip():
+                    context.chat_data["suno_upload_cover_style"] = user_message.strip()
+                    # Показываем следующий шаг
+                    next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                    await message.reply_text(
+                        f"✅ <b>Стили сохранены</b>\n\n"
+                        f"{user_message.strip()}\n\n"
+                        f"{next_step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+                else:
+                    await message.reply_text(
+                        f"{step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+            
+            # Обработка названия (шаг 4)
+            elif step_name == "title":
+                if user_message and user_message.strip():
+                    context.chat_data["suno_upload_cover_title"] = user_message.strip()
+                    # Показываем следующий шаг
+                    next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                    await message.reply_text(
+                        f"✅ <b>Название сохранено</b>\n\n"
+                        f"{user_message.strip()}\n\n"
+                        f"{next_step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+                else:
+                    await message.reply_text(
+                        f"{step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+            
+            # Обработка текста или инструментальной версии (шаг 5)
+            elif step_name == "text_or_instrumental":
+                if user_message and user_message.strip():
+                    user_input = user_message.strip().lower()
+                    if user_input == "instrumental":
+                        context.chat_data["suno_upload_cover_instrumental"] = True
+                        context.chat_data["suno_upload_cover_text"] = None
+                        # Показываем следующий шаг
+                        next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                        await message.reply_text(
+                            f"✅ <b>Режим: инструментальная версия</b>\n\n"
+                            f"{next_step_message}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                    else:
+                        # Сохраняем текст
+                        text_to_save = user_message.strip()
+                        context.chat_data["suno_upload_cover_text"] = text_to_save
+                        context.chat_data["suno_upload_cover_instrumental"] = False
+                        # Показываем следующий шаг
+                        next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                        await message.reply_text(
+                            f"✅ <b>Текст сохранен</b>\n\n"
+                            f"{text_to_save[:200]}{'...' if len(text_to_save) > 200 else ''}\n\n"
+                            f"{next_step_message}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                else:
+                    await message.reply_text(
+                        f"{step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+            
+            # Обработка необязательных параметров и запуск генерации (когда все обязательные параметры заполнены)
+            elif step_name == "ready":
+                # Проверяем, хочет ли пользователь настроить необязательные параметры
+                if user_message and user_message.strip():
+                    user_input = user_message.strip().lower()
+                    
+                    # Обработка вокала
+                    if user_input in ["вокал", "vocal"]:
+                        await message.reply_text(
+                            "<b>Выберите тип вокала:</b>\n\n"
+                            "• Напишите \"мужской\" для мужского вокала\n"
+                            "• Напишите \"женский\" для женского вокала\n"
+                            "• Или отправьте любое другое сообщение, чтобы пропустить этот параметр",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        context.chat_data["suno_upload_cover_waiting_for"] = "vocal"
+                        return
+                    
+                    # Обработка исключения стилей
+                    elif user_input in ["исключить стили", "исключить", "negative"]:
+                        await message.reply_text(
+                            "<b>Введите стили для исключения</b>\n\n"
+                            "Напишите стили, которые нужно исключить из генерации кавера (например: Heavy Metal, Upbeat Drums).\n\n"
+                            "Или отправьте любое другое сообщение, чтобы пропустить этот параметр.",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        context.chat_data["suno_upload_cover_waiting_for"] = "negative_tags"
+                        return
+                    
+                    # Обработка выбора вокала (если пользователь в режиме ожидания)
+                    elif context.chat_data.get("suno_upload_cover_waiting_for") == "vocal":
+                        if user_input in ["мужской", "male", "m"]:
+                            context.chat_data["suno_upload_cover_vocal"] = "m"
+                            context.chat_data["suno_upload_cover_waiting_for"] = None
+                            next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                            await message.reply_text(
+                                "✅ <b>Вокал выбран: Мужской</b>\n\n"
+                                f"{next_step_message}",
+                                parse_mode=ParseMode.HTML,
+                            )
+                            return
+                        elif user_input in ["женский", "female", "f"]:
+                            context.chat_data["suno_upload_cover_vocal"] = "f"
+                            context.chat_data["suno_upload_cover_waiting_for"] = None
+                            next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                            await message.reply_text(
+                                "✅ <b>Вокал выбран: Женский</b>\n\n"
+                                f"{next_step_message}",
+                                parse_mode=ParseMode.HTML,
+                            )
+                            return
+                        else:
+                            # Пропускаем вокал
+                            context.chat_data["suno_upload_cover_waiting_for"] = None
+                            next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                            await message.reply_text(
+                                "⏭️ <b>Вокал пропущен</b>\n\n"
+                                f"{next_step_message}",
+                                parse_mode=ParseMode.HTML,
+                            )
+                            return
+                    
+                    # Обработка исключения стилей (если пользователь в режиме ожидания)
+                    elif context.chat_data.get("suno_upload_cover_waiting_for") == "negative_tags":
+                        context.chat_data["suno_upload_cover_negative_tags"] = user_message.strip()
+                        context.chat_data["suno_upload_cover_waiting_for"] = None
+                        next_step_name, next_step_message = self._get_suno_upload_cover_next_step(context)
+                        await message.reply_text(
+                            f"✅ <b>Исключаемые стили сохранены</b>\n\n"
+                            f"{user_message.strip()}\n\n"
+                            f"{next_step_message}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        return
+                    
+                    # Если пользователь отправил любое другое сообщение, запускаем генерацию
+                    else:
+                        # Все параметры заполнены, запускаем генерацию
+                        saved_audio_url = context.chat_data.get("suno_upload_cover_audio_url")
+                        model = context.chat_data.get("suno_upload_cover_model")
+                        style = context.chat_data.get("suno_upload_cover_style")
+                        title = context.chat_data.get("suno_upload_cover_title")
+                        vocal = context.chat_data.get("suno_upload_cover_vocal")
+                        instrumental = context.chat_data.get("suno_upload_cover_instrumental", False)
+                        text = context.chat_data.get("suno_upload_cover_text")
+                        negative_tags = context.chat_data.get("suno_upload_cover_negative_tags")
+                        
+                        vocal_text = "Мужской" if vocal == "m" else ("Женский" if vocal == "f" else "не выбран")
+                        instrumental_text = "инструментальная" if instrumental else "с вокалом"
+                        negative_text = f", исключить стили - {negative_tags}" if negative_tags else ""
+                        text_info = f", текст - {text[:50]}{'...' if len(text) > 50 else ''}" if text else ""
+                        
+                        await message.reply_text(
+                            f"🎵 <b>Отправляю запрос в Suno</b> – модель <b>{model}</b>: создаю кавер трека:\n\n"
+                            f"Название - {title}\n"
+                            f"Стили - {style}\n"
+                            f"Режим - {instrumental_text}{text_info}\n"
+                            f"Вокал - {vocal_text}{negative_text}",
+                            parse_mode=ParseMode.HTML,
+                        )
+                        
+                        await self._history.add_message(str(chat.id), "user", f"Upload And Cover: {title}")
+                        await self._handle_suno_upload_cover(chat.id, message, saved_audio_url, context)
+                        return
+                else:
+                    # Показываем текущий шаг
+                    await message.reply_text(
+                        f"{step_message}",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    return
+            
+            # Если шаг не определен, показываем текущий шаг
+            else:
                 await message.reply_text(
-                    f"✅ <b>Текст сохранен</b>\n\n"
-                    f"{user_message}\n\n"
-                    "Продолжите настройку параметров.",
-                    reply_markup=get_suno_upload_cover_menu(),
+                    f"{step_message}",
                     parse_mode=ParseMode.HTML,
                 )
                 return
             
-            elif waiting_for == "style":
-                context.chat_data["suno_upload_cover_style"] = user_message
-                context.chat_data["suno_upload_cover_waiting_for"] = None
-                await message.reply_text(
-                    f"✅ <b>Стили сохранены</b>\n\n"
-                    f"{user_message}\n\n"
-                    "Продолжите настройку параметров.",
-                    reply_markup=get_suno_upload_cover_menu(),
-                    parse_mode=ParseMode.HTML,
-                )
-                return
-            
-            elif waiting_for == "title":
-                context.chat_data["suno_upload_cover_title"] = user_message
-                context.chat_data["suno_upload_cover_waiting_for"] = None
-                await message.reply_text(
-                    f"✅ <b>Название сохранено</b>\n\n"
-                    f"{user_message}\n\n"
-                    "Продолжите настройку параметров.",
-                    reply_markup=get_suno_upload_cover_menu(),
-                    parse_mode=ParseMode.HTML,
-                )
-                return
-            
-            elif waiting_for == "negative_tags":
-                context.chat_data["suno_upload_cover_negative_tags"] = user_message
-                context.chat_data["suno_upload_cover_waiting_for"] = None
-                context.chat_data.pop("suno_upload_cover_optional_shown", None)  # Сбрасываем флаг, чтобы показать обновленное состояние
-                await message.reply_text(
-                    f"✅ <b>Исключаемые стили сохранены</b>\n\n"
-                    f"{user_message}\n\n"
-                    "Продолжите настройку параметров.",
-                    reply_markup=get_suno_upload_cover_menu(),
-                    parse_mode=ParseMode.HTML,
-                )
-                return
-            
-            # ПОТОМ проверяем, загружен ли аудио файл
             audio_file_id = None
             audio_url = None
             
@@ -2505,18 +3716,6 @@ class MessageProcessor:
                     )
                     return
             
-            # Если файла нет и мы не в режиме ожидания ввода, проверяем, все ли параметры заполнены
-            saved_audio_url = context.chat_data.get("suno_upload_cover_audio_url")
-            if not saved_audio_url:
-                await message.reply_text(
-                    "📎 <b>Загрузите аудио файл</b>\n\n"
-                    "Пожалуйста, отправьте аудио файл (не более 8 минут) для создания кавера.",
-                    reply_markup=get_suno_upload_cover_menu(),
-                    parse_mode=ParseMode.HTML,
-                )
-                return
-            
-            # Если мы дошли сюда, значит файл загружен и мы не в режиме ожидания ввода
             # Проверяем, все ли параметры заполнены и отправляем запрос
             # Проверяем обязательные параметры
             model = context.chat_data.get("suno_upload_cover_model")
@@ -2776,7 +3975,7 @@ class MessageProcessor:
                 
                 await self._history.add_message(str(chat.id), "user", user_message)
                 await self._handle_suno_request(chat.id, message, user_message, audio_mode, context)
-                return
+            return
 
         if not user_message:
             await message.reply_text("Не удалось обработать сообщение. Попробуй ещё раз.")
@@ -4045,6 +5244,431 @@ class MessageProcessor:
                 f"Попробуйте позже или проверьте ссылку.",
                 parse_mode=ParseMode.HTML,
             )
+    
+    async def _handle_telegram_request(
+        self,
+        chat_id: int,
+        message,
+        telegram_url: str,
+        context: ContextTypes.DEFAULT_TYPE,
+    ) -> None:
+        """
+        Обрабатывает запрос на скачивание медиа из Telegram сообщения.
+        
+        Args:
+            chat_id: ID чата
+            message: Объект сообщения Telegram
+            telegram_url: URL Telegram сообщения
+            context: Контекст Telegram для доступа к боту
+        """
+        if not self._telegram_downloader:
+            await message.reply_text("❌ Telegram Downloader недоступен.")
+            return
+        
+        # Парсим ссылку
+        link_info = self._telegram_downloader.parse_telegram_link(telegram_url)
+        if not link_info:
+            await message.reply_text(
+                "❌ <b>Неверный формат ссылки</b>\n\n"
+                "Проверьте формат ссылки:\n"
+                "• https://t.me/username/123\n"
+                "• https://t.me/c/chat_id/message_id",
+                parse_mode=ParseMode.HTML,
+            )
+            return
+        
+        chat_identifier = link_info['chat_identifier']
+        message_id = int(link_info['message_id'])
+        is_private_chat = link_info['is_private_chat']
+        
+        await message.reply_text("💬 Скачиваю медиа из Telegram...")
+        
+        try:
+            await message.chat.send_action(action=ChatAction.TYPING)
+            
+            # Скачиваем медиа
+            result = await self._telegram_downloader.download_media_from_message(
+                bot=context.bot,
+                chat_identifier=chat_identifier,
+                message_id=message_id,
+                is_private_chat=is_private_chat
+            )
+            
+            if not result.get('success'):
+                error = result.get('error', 'Неизвестная ошибка')
+                await message.reply_text(
+                    f"❌ <b>Ошибка скачивания</b>\n\n"
+                    f"{error}\n\n"
+                    f"Проверьте, что:\n"
+                    f"• Ссылка корректна\n"
+                    f"• Бот добавлен в канал/группу\n"
+                    f"• Сообщение существует\n"
+                    f"• У бота есть доступ к сообщению",
+                    parse_mode=ParseMode.HTML,
+                )
+                return
+            
+            media_paths = result.get('media_paths', [])
+            caption = result.get('caption', '')
+            media_type = result.get('media_type', '')
+            
+            if not media_paths:
+                await message.reply_text(
+                    "❌ Медиафайлы не найдены. Возможно, в сообщении нет медиа."
+                )
+                return
+            
+            # Формируем подпись
+            media_caption = ""
+            if caption:
+                # Ограничиваем длину подписи (Telegram лимит ~1024 символа)
+                if len(caption) > 1000:
+                    caption = caption[:1000] + "..."
+                media_caption += f"{caption}\n\n"
+            media_caption += f"💬 Скачано из Telegram"
+            
+            # Отправляем медиафайлы
+            sent_count = 0
+            for media_path in media_paths:
+                try:
+                    media_file = Path(media_path)
+                    if not media_file.exists():
+                        logger.warning(f"Файл не найден: {media_path}")
+                        continue
+                    
+                    # Определяем тип файла по расширению и media_type
+                    ext = media_file.suffix.lower()
+                    
+                    if media_type == "video" or ext in ['.mp4', '.avi', '.mov', '.webm']:
+                        # Видео
+                        with open(media_file, 'rb') as video_file:
+                            await message.reply_video(
+                                video=video_file,
+                                caption=media_caption if sent_count == 0 else None,
+                                parse_mode=ParseMode.HTML,
+                            )
+                    elif media_type == "photo" or ext in ['.jpg', '.jpeg', '.png', '.webp', '.gif']:
+                        # Изображение
+                        with open(media_file, 'rb') as photo_file:
+                            await message.reply_photo(
+                                photo=photo_file,
+                                caption=media_caption if sent_count == 0 else None,
+                                parse_mode=ParseMode.HTML,
+                            )
+                    elif media_type == "audio" or ext in ['.mp3', '.m4a', '.ogg', '.wav']:
+                        # Аудио
+                        with open(media_file, 'rb') as audio_file:
+                            await message.reply_audio(
+                                audio=audio_file,
+                                caption=media_caption if sent_count == 0 else None,
+                                parse_mode=ParseMode.HTML,
+                            )
+                    elif media_type == "voice":
+                        # Голосовое сообщение
+                        with open(media_file, 'rb') as voice_file:
+                            await message.reply_voice(
+                                voice=voice_file,
+                                caption=media_caption if sent_count == 0 else None,
+                                parse_mode=ParseMode.HTML,
+                            )
+                    else:
+                        # Другие типы файлов отправляем как документ
+                        with open(media_file, 'rb') as doc_file:
+                            await message.reply_document(
+                                document=doc_file,
+                                caption=media_caption if sent_count == 0 else None,
+                                parse_mode=ParseMode.HTML,
+                            )
+                    
+                    sent_count += 1
+                    
+                except Exception as file_exc:
+                    logger.exception(f"Ошибка при отправке файла {media_path}: {file_exc}")
+                    continue
+            
+            if sent_count == 0:
+                await message.reply_text("❌ Не удалось отправить медиафайлы.")
+            else:
+                await self._history.add_message(str(chat_id), "assistant", f"[telegram_download] {sent_count} files")
+            
+            # Удаляем временную директорию
+            temp_dir = result.get('temp_dir')
+            if temp_dir:
+                try:
+                    temp_dir.cleanup()  # TemporaryDirectory имеет метод cleanup()
+                    logger.info(f"Временная директория удалена")
+                except Exception as cleanup_exc:
+                    logger.warning(f"Не удалось удалить временную директорию: {cleanup_exc}")
+            
+        except Exception as exc:
+            logger.exception("Ошибка при скачивании Telegram контента: {}", exc)
+            await message.reply_text(
+                f"❌ <b>Ошибка</b>\n\n"
+                f"Не удалось скачать контент из Telegram.\n\n"
+                f"Ошибка: {str(exc)}",
+                parse_mode=ParseMode.HTML,
+            )
+    
+    async def _handle_youtube_request(
+        self,
+        chat_id: int,
+        message,
+        youtube_url: str,
+    ) -> None:
+        """
+        Обрабатывает запрос на скачивание видео с YouTube.
+        
+        Args:
+            chat_id: ID чата
+            message: Объект сообщения Telegram
+            youtube_url: URL YouTube видео
+        """
+        if not self._youtube_downloader:
+            await message.reply_text("❌ YouTube Downloader недоступен. Проверьте установку yt-dlp.")
+            return
+        
+        await message.reply_text("📺 Скачиваю видео с YouTube...")
+        
+        try:
+            await message.chat.send_action(action=ChatAction.TYPING)
+            
+            # Скачиваем видео
+            download_result = await self._youtube_downloader.download_video(youtube_url, quality="best", audio_only=False)
+            
+            if not download_result.get('success'):
+                error = download_result.get('error', 'Неизвестная ошибка')
+                await message.reply_text(
+                    f"❌ <b>Ошибка скачивания</b>\n\n"
+                    f"{error}\n\n"
+                    f"Проверьте, что:\n"
+                    f"• Ссылка корректна\n"
+                    f"• Видео доступно\n"
+                    f"• У вас есть доступ к интернету",
+                    parse_mode=ParseMode.HTML,
+                )
+                return
+            
+            video_path = download_result.get('video_path')
+            title = download_result.get('title', 'YouTube Video')
+            duration = download_result.get('duration', 0)
+            width = download_result.get('width')
+            height = download_result.get('height')
+            thumbnail_path = download_result.get('thumbnail')
+            video_codec = download_result.get('video_codec')
+            audio_codec = download_result.get('audio_codec')
+            file_size = download_result.get('file_size')
+            
+            logger.info(f"[YouTube Send] Подготовка к отправке: title='{title}', duration={duration}, resolution={width}x{height}")
+            logger.info(f"[YouTube Send] Кодеки: video={video_codec}, audio={audio_codec}")
+            logger.info(f"[YouTube Send] Размер файла: {file_size / (1024 * 1024):.2f} MB" if file_size else "[YouTube Send] Размер файла: неизвестно")
+            
+            if not video_path:
+                await message.reply_text(
+                    "❌ Видеофайл не найден. Возможно, произошла ошибка при скачивании."
+                )
+                return
+            
+            # Формируем подпись
+            media_caption = f"📺 <b>{title}</b>\n\n"
+            if duration > 0:
+                minutes = duration // 60
+                seconds = duration % 60
+                media_caption += f"⏱ Длительность: {minutes}:{seconds:02d}\n\n"
+            media_caption += "📺 Скачано с YouTube"
+            
+            # Отправляем видео
+            try:
+                video_file = Path(video_path)
+                if not video_file.exists():
+                    logger.warning(f"Видеофайл не найден: {video_path}")
+                    await message.reply_text("❌ Видеофайл не найден после скачивания.")
+                    return
+                
+                # Проверяем размер файла (Telegram лимит ~50MB для видео)
+                file_size = video_file.stat().st_size
+                max_size = 50 * 1024 * 1024  # 50 MB
+                min_size = 1024  # Минимум 1 KB - проверка, что файл не пустой
+                
+                if file_size < min_size:
+                    logger.error(f"Видеофайл слишком маленький или поврежден: {file_size} bytes")
+                    await message.reply_text(
+                        f"❌ <b>Ошибка</b>\n\n"
+                        f"Видеофайл поврежден или не скачался полностью.\n"
+                        f"Размер файла: {file_size} bytes\n\n"
+                        f"Попробуйте еще раз.",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    # Удаляем временную директорию
+                    temp_dir = result.get('temp_dir')
+                    if temp_dir:
+                        try:
+                            import shutil
+                            shutil.rmtree(temp_dir, ignore_errors=True)
+                        except Exception:
+                            pass
+                    return
+                
+                if file_size > max_size:
+                    await message.reply_text(
+                        f"❌ <b>Файл слишком большой</b>\n\n"
+                        f"Размер файла: {file_size / (1024 * 1024):.1f} MB\n"
+                        f"Максимальный размер для Telegram: 50 MB\n\n"
+                        f"Попробуйте скачать видео с более низким качеством или используйте другой способ.",
+                        parse_mode=ParseMode.HTML,
+                    )
+                    # Удаляем временную директорию
+                    temp_dir = result.get('temp_dir')
+                    if temp_dir:
+                        try:
+                            import shutil
+                            shutil.rmtree(temp_dir, ignore_errors=True)
+                        except Exception:
+                            pass
+                    return
+                
+                # Логируем информацию о файле для отладки
+                logger.info(f"[YouTube Send] Файл: {video_file.name}")
+                logger.info(f"[YouTube Send] Размер: {file_size / (1024 * 1024):.2f} MB ({file_size} bytes)")
+                logger.info(f"[YouTube Send] Расширение: {video_file.suffix}")
+                logger.info(f"[YouTube Send] Полный путь: {video_file.absolute()}")
+                
+                # Проверяем кодек через ffprobe (если доступен) для диагностики
+                # (используем локальные переменные, чтобы не перезаписать download_result)
+                probe_video_codec = None
+                probe_audio_codec = None
+                try:
+                    import subprocess
+                    import json
+                    # Получаем информацию о кодеках
+                    probe_result = subprocess.run(
+                        ['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=codec_name,codec_type', '-of', 'json', str(video_file)],
+                        capture_output=True,
+                        text=True,
+                        timeout=10
+                    )
+                    if probe_result.returncode == 0:
+                        probe_data = json.loads(probe_result.stdout)
+                        if 'streams' in probe_data and len(probe_data['streams']) > 0:
+                            probe_video_codec = probe_data['streams'][0].get('codec_name', 'unknown')
+                    
+                    # Получаем информацию об аудио кодеках
+                    probe_result_audio = subprocess.run(
+                        ['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name,codec_type', '-of', 'json', str(video_file)],
+                        capture_output=True,
+                        text=True,
+                        timeout=10
+                    )
+                    if probe_result_audio.returncode == 0:
+                        probe_audio = json.loads(probe_result_audio.stdout)
+                        if 'streams' in probe_audio and len(probe_audio['streams']) > 0:
+                            probe_audio_codec = probe_audio['streams'][0].get('codec_name', 'unknown')
+                    
+                    # Используем кодеки из download_result, если они есть, иначе из probe
+                    final_video_codec = video_codec or probe_video_codec
+                    final_audio_codec = audio_codec or probe_audio_codec
+                    logger.info(f"Кодеки видео: {final_video_codec}, аудио: {final_audio_codec}")
+                    
+                    # Предупреждаем, если кодек не оптимален для Telegram
+                    if final_video_codec and final_video_codec not in ['h264', 'avc1', 'libx264']:
+                        logger.warning(f"Видео кодек {final_video_codec} может быть не оптимален для Telegram. Рекомендуется H.264.")
+                except Exception as probe_exc:
+                    logger.warning(f"Не удалось проверить кодеки через ffprobe: {probe_exc}")
+                
+                # Проверяем расширение файла - Telegram лучше всего работает с MP4
+                file_ext = video_file.suffix.lower()
+                if file_ext not in ['.mp4', '.mpeg4']:
+                    logger.warning(f"Файл не в формате MP4: {file_ext}. Telegram может не воспроизвести его inline.")
+                    await message.reply_text(
+                        f"⚠️ <b>Внимание</b>\n\n"
+                        f"Видео скачано в формате {file_ext.upper()}, который может не воспроизводиться inline в Telegram.\n"
+                        f"Попробуйте открыть файл через меню (стрелочка вниз).",
+                        parse_mode=ParseMode.HTML,
+                    )
+                
+                # Отправляем видео
+                # Упрощенный подход: открываем файл и передаем напрямую в InputFile
+                # Упрощаем имя файла для избежания проблем с кодировкой
+                safe_filename = f"video{file_ext}" if file_ext else "video.mp4"
+                
+                # Простой подход: открываем файл и передаем в InputFile
+                # Это работает так же, как в примере бота
+                video_input = InputFile(open(video_file, 'rb'), filename=safe_filename)
+                logger.info(f"[YouTube Send] Файл открыт для отправки: {safe_filename}")
+                
+                # Подготавливаем thumbnail, если есть
+                thumb_input = None
+                if thumbnail_path and Path(thumbnail_path).exists():
+                    try:
+                        thumb_input = InputFile(str(thumbnail_path), filename='thumbnail.jpg')
+                    except Exception as thumb_exc:
+                        logger.warning(f"Не удалось подготовить превью: {thumb_exc}")
+                
+                # Подготавливаем параметры для reply_video
+                video_params = {
+                    'video': video_input,
+                    'caption': media_caption,
+                    'parse_mode': ParseMode.HTML,
+                    'supports_streaming': True,
+                }
+                
+                # Добавляем опциональные параметры, если они доступны
+                if duration and duration > 0:
+                    video_params['duration'] = int(duration)
+                if width and height:
+                    video_params['width'] = int(width)
+                    video_params['height'] = int(height)
+                if thumb_input:
+                    video_params['thumbnail'] = thumb_input
+                
+                logger.info(f"[YouTube Send] Параметры отправки: duration={video_params.get('duration')}, "
+                           f"width={video_params.get('width')}, height={video_params.get('height')}, "
+                           f"supports_streaming={video_params.get('supports_streaming')}, "
+                           f"has_thumbnail={thumb_input is not None}")
+                logger.info(f"[YouTube Send] Имя файла в InputFile: {video_input.filename if hasattr(video_input, 'filename') else 'unknown'}")
+                
+                logger.info("[YouTube Send] Отправка видео в Telegram...")
+                await message.reply_video(**video_params)
+                logger.info("[YouTube Send] Видео успешно отправлено")
+                
+                await message.reply_text(
+                    f"✅ <b>Готово!</b> Видео успешно скачано с YouTube.",
+                    parse_mode=ParseMode.HTML,
+                )
+                await self._history.add_message(
+                    str(chat_id), 
+                    "assistant", 
+                    f"[youtube] {title}"
+                )
+                
+            except Exception as send_exc:
+                logger.error(f"[YouTube Send] Ошибка отправки видео: {send_exc}")
+                logger.exception("[YouTube Send] Детали ошибки отправки:")
+                await message.reply_text(
+                    f"❌ <b>Ошибка отправки</b>\n\n"
+                    f"Не удалось отправить видео: {str(send_exc)}\n\n"
+                    f"Проверьте логи для деталей.",
+                    parse_mode=ParseMode.HTML,
+                )
+            
+            # Удаляем временную директорию и файлы после отправки
+            temp_dir = download_result.get('temp_dir')
+            if temp_dir:
+                try:
+                    import shutil
+                    shutil.rmtree(temp_dir, ignore_errors=True)
+                    logger.info(f"Временная директория удалена: {temp_dir}")
+                except Exception as cleanup_exc:
+                    logger.warning(f"Не удалось удалить временную директорию: {cleanup_exc}")
+            
+        except Exception as exc:
+            logger.exception("Ошибка при скачивании YouTube видео: {}", exc)
+            await message.reply_text(
+                f"❌ <b>Ошибка</b>\n\n"
+                f"Не удалось скачать видео с YouTube:\n"
+                f"{str(exc)}\n\n"
+                f"Попробуйте позже или проверьте ссылку.",
+                parse_mode=ParseMode.HTML,
+            )
 
     async def _handle_weather_request(
         self,
@@ -4304,6 +5928,17 @@ class MessageProcessor:
     async def _handle_menu_commands(
         self, message, user_message: str, context: ContextTypes.DEFAULT_TYPE
     ) -> bool:
+        # Если пользователь вводит параметры (waiting_for установлен), не обрабатываем как команду меню
+        audio_mode = context.chat_data.get("audio_mode")
+        if audio_mode == "suno_upload_cover":
+            waiting_for = context.chat_data.get("suno_upload_cover_waiting_for")
+            if waiting_for:
+                return False  # Не обрабатываем как команду меню, пусть обрабатывается в handle_message
+        elif audio_mode == "suno_custom":
+            waiting_for = context.chat_data.get("suno_custom_waiting_for")
+            if waiting_for:
+                return False  # Не обрабатываем как команду меню, пусть обрабатывается в handle_message
+        
         normalized = user_message.strip().lower()
         video_mode = context.chat_data.get("video_mode")
         image_mode = context.chat_data.get("image_mode")
@@ -4370,11 +6005,29 @@ class MessageProcessor:
             )
             return True
 
+        if normalized == "посты в соцсетях":
+            context.chat_data.pop("image_mode", None)
+            context.chat_data.pop("video_mode", None)
+            context.chat_data.pop("prompt_mode", None)
+            context.chat_data.pop("search_mode", None)
+            context.chat_data.pop("instagram_mode", None)
+            context.chat_data.pop("telegram_mode", None)
+            context.chat_data.pop("youtube_mode", None)
+            await message.reply_text(
+                "📱 <b>Скачивание постов из соцсетей</b>\n\n"
+                "Выбери платформу:",
+                parse_mode=ParseMode.HTML,
+                reply_markup=get_social_media_menu(),
+            )
+            return True
+        
         if normalized == "instagram":
             context.chat_data.pop("image_mode", None)
             context.chat_data.pop("video_mode", None)
             context.chat_data.pop("prompt_mode", None)
             context.chat_data.pop("search_mode", None)
+            context.chat_data.pop("telegram_mode", None)
+            context.chat_data.pop("youtube_mode", None)
             context.chat_data["instagram_mode"] = True
             await message.reply_text(
                 "📷 <b>Скачивание контента из Instagram</b>\n\n"
@@ -4389,6 +6042,58 @@ class MessageProcessor:
                 "• https://www.instagram.com/reel/XYZ456/\n"
                 "• https://www.instagram.com/username/\n\n"
                 "Для выхода из режима Instagram напиши \"Назад в меню\"",
+                parse_mode=ParseMode.HTML,
+            )
+            return True
+        
+        if normalized == "telegram":
+            context.chat_data.pop("image_mode", None)
+            context.chat_data.pop("video_mode", None)
+            context.chat_data.pop("prompt_mode", None)
+            context.chat_data.pop("search_mode", None)
+            context.chat_data.pop("instagram_mode", None)
+            context.chat_data.pop("youtube_mode", None)
+            context.chat_data["telegram_mode"] = True
+            await message.reply_text(
+                "💬 <b>Скачивание медиа из Telegram</b>\n\n"
+                "Отправь ссылку на сообщение в Telegram, и я скачаю медиа для тебя.\n\n"
+                "Поддерживаются:\n"
+                "• Видео\n"
+                "• Фото\n"
+                "• Документы\n"
+                "• Аудио\n"
+                "• Голосовые сообщения\n"
+                "• Видео-кружки\n\n"
+                "Формат ссылок:\n"
+                "• https://t.me/username/123 (публичные каналы/группы)\n"
+                "• https://t.me/c/chat_id/message_id (приватные каналы/группы)\n\n"
+                "<b>Важно:</b> Бот должен быть участником канала/группы, чтобы получить доступ к сообщению.\n\n"
+                "Для выхода из режима Telegram напиши \"Назад в меню\"",
+                parse_mode=ParseMode.HTML,
+            )
+            return True
+        
+        if normalized == "youtube" or normalized == "ютуб":
+            context.chat_data.pop("image_mode", None)
+            context.chat_data.pop("video_mode", None)
+            context.chat_data.pop("prompt_mode", None)
+            context.chat_data.pop("search_mode", None)
+            context.chat_data.pop("instagram_mode", None)
+            context.chat_data.pop("telegram_mode", None)
+            context.chat_data["youtube_mode"] = True
+            await message.reply_text(
+                "📺 <b>Скачивание видео с YouTube</b>\n\n"
+                "Отправь ссылку на YouTube видео, и я скачаю его для тебя.\n\n"
+                "Поддерживаются:\n"
+                "• Обычные видео\n"
+                "• Shorts\n"
+                "• Видео из плейлистов (отдельные видео)\n\n"
+                "Примеры:\n"
+                "• https://www.youtube.com/watch?v=VIDEO_ID\n"
+                "• https://youtu.be/VIDEO_ID\n"
+                "• https://www.youtube.com/shorts/VIDEO_ID\n\n"
+                "<b>Примечание:</b> Плейлисты целиком пока не поддерживаются. Отправьте ссылку на отдельное видео.\n\n"
+                "Для выхода из режима YouTube напиши \"Назад в меню\"",
                 parse_mode=ParseMode.HTML,
             )
             return True
@@ -4495,18 +6200,24 @@ class MessageProcessor:
             context.chat_data["suno_upload_cover_negative_tags"] = None
             context.chat_data["suno_upload_cover_waiting_for"] = None
             context.chat_data["suno_upload_cover_audio_url"] = None
+            context.chat_data["suno_upload_cover_step"] = 1  # Начинаем с шага 1
             context.chat_data.pop("suno_in_model_selection", None)
             
             await message.reply_text(
                 "🎵 <b>Suno - Upload And Cover Audio</b>\n\n"
-                "Загрузите аудио файл (не более 8 минут) и настройте параметры для создания кавера.\n\n"
-                "<b>Модели:</b>\n"
-                "V3_5\n"
-                "V4\n"
-                "V4_5\n"
-                "V4_5PLUS\n"
-                "V5",
-                reply_markup=get_suno_upload_cover_menu(),
+                "Я помогу вам создать кавер трека пошагово. Для этого нужно настроить следующие параметры:\n\n"
+                "<b>Обязательные параметры:</b>\n"
+                "1️⃣ <b>Аудио файл</b> - загрузите аудио файл (не более 8 минут)\n"
+                "2️⃣ <b>Модель</b> - выберите модель (V3_5, V4, V4_5, V4_5PLUS, V5)\n"
+                "3️⃣ <b>Стили</b> - укажите музыкальные стили (например: Jazz, Rock, Pop)\n"
+                "4️⃣ <b>Название</b> - введите название кавера\n"
+                "5️⃣ <b>Текст или Instrumental</b> - либо введите текст песни, либо выберите инструментальную версию\n\n"
+                "<b>Необязательные параметры:</b>\n"
+                "• <b>Вокал</b> - выберите мужской или женский вокал\n"
+                "• <b>Исключить стили</b> - укажите стили, которые нужно исключить\n\n"
+                "Я буду вести вас по шагам и подсказывать, что нужно сделать дальше. Начнем! 🚀\n\n"
+                "<b>Шаг 1: Загрузите аудио файл</b>\n"
+                "Отправьте аудио файл (не более 8 минут).",
                 parse_mode=ParseMode.HTML,
             )
             return True
@@ -5100,6 +6811,18 @@ class MessageProcessor:
 
         # Навигация по подменю изображений
         if normalized == "назад к изображениям":
+            # Проверяем, находимся ли мы в режиме Ideogram
+            ideogram_mode = context.chat_data.get("ideogram_mode")
+            if ideogram_mode:
+                context.chat_data.pop("ideogram_mode", None)
+                context.chat_data.pop("ideogram_params", None)
+                await message.reply_text(
+                    "🎨 <b>Ideogram V3</b>\n\n"
+                    "Выбери режим генерации:",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=get_ideogram_menu(),
+                )
+                return True
             context.chat_data["image_mode"] = None
             context.chat_data["image_model"] = "nano-banana"
             context.chat_data.pop("media_group_data", None)
@@ -5155,6 +6878,12 @@ class MessageProcessor:
             return True
 
         if normalized == "gemini-3-pro":
+            # Очищаем режим Nana Banana Pro и Yandex GPT, чтобы запросы шли в Gemini 3 Pro
+            context.chat_data.pop("image_mode", None)
+            context.chat_data.pop("image_model", None)
+            context.chat_data.pop("yandex_mode", None)
+            context.chat_data.pop("nana_banana_pro_pending_images", None)
+            # Устанавливаем режим Gemini 3 Pro
             context.chat_data["gemini_mode"] = "gemini3_pro"
             context.chat_data.pop("media_group_data", None)
             context.chat_data.pop("gemini3_pro_pending_images", None)
@@ -5181,7 +6910,44 @@ class MessageProcessor:
             )
             return True
 
+        if normalized == "yandex gpt":
+            # Очищаем другие режимы
+            context.chat_data.pop("gemini_mode", None)
+            context.chat_data.pop("image_mode", None)
+            context.chat_data.pop("image_model", None)
+            context.chat_data.pop("nana_banana_pro_pending_images", None)
+            context.chat_data.pop("gemini3_pro_pending_images", None)
+            context.chat_data.pop("gemini3_pro_pending_videos", None)
+            context.chat_data.pop("gemini3_pro_pending_audio", None)
+            # Устанавливаем режим Yandex GPT
+            context.chat_data["yandex_mode"] = "yandex_gpt"
+            if not self._yandex_gpt:
+                await message.reply_text(
+                    "❌ <b>Yandex GPT недоступен</b>\n\n"
+                    "Проверьте настройки YANDEX_API_KEY и YANDEX_FOLDER_ID в файле .env",
+                    parse_mode=ParseMode.HTML,
+                )
+                return True
+            await message.reply_text(
+                "🤖 <b>Yandex GPT</b>\n\n"
+                "Отправь текстовый запрос, и я отвечу через Yandex GPT.\n\n"
+                "Модель поддерживает:\n"
+                "• Текстовые запросы\n"
+                "• Диалоги с контекстом\n"
+                "• Различные задачи: ответы на вопросы, анализ текста, генерация контента и т.д.",
+                parse_mode=ParseMode.HTML,
+                reply_markup=get_main_menu(),
+            )
+            return True
+
         if normalized == "nana banana pro":
+            # Очищаем режим Gemini 3 Pro, чтобы запросы шли в Nana Banana Pro
+            context.chat_data.pop("gemini_mode", None)
+            context.chat_data.pop("yandex_mode", None)
+            context.chat_data.pop("gemini3_pro_pending_images", None)
+            context.chat_data.pop("gemini3_pro_pending_videos", None)
+            context.chat_data.pop("gemini3_pro_pending_audio", None)
+            # Устанавливаем режим Nana Banana Pro
             context.chat_data["image_mode"] = "nana_banana_pro"
             context.chat_data["image_model"] = "nano-banana-pro"
             context.chat_data.pop("media_group_data", None)
@@ -5795,6 +7561,133 @@ class MessageProcessor:
                 reply_markup=get_seedream_menu(),
             )
             return True
+
+        # Обработка кнопок Ideogram V3
+        if normalized == "ideogram v3":
+            if not self._ideogram:
+                await message.reply_text(
+                    "❌ Kie.ai API недоступен. Проверьте KIE_API_KEY в настройках.",
+                    reply_markup=get_image_menu(),
+                )
+                return True
+            context.chat_data.pop("image_mode", None)
+            context.chat_data.pop("ideogram_mode", None)
+            context.chat_data.pop("ideogram_params", None)
+            await message.reply_text(
+                "🎨 <b>Ideogram V3</b>\n\n"
+                "Выбери режим генерации:",
+                parse_mode=ParseMode.HTML,
+                reply_markup=get_ideogram_menu(),
+            )
+            return True
+
+        # Обработка кнопок подменю Ideogram V3
+        if normalized == "text-to-image":
+            if not self._ideogram:
+                await message.reply_text(
+                    "❌ Kie.ai API недоступен. Проверьте KIE_API_KEY в настройках.",
+                    reply_markup=get_ideogram_menu(),
+                )
+                return True
+            context.chat_data["ideogram_mode"] = "ideogram_text_to_image"
+            context.chat_data["ideogram_params"] = {"step": "prompt"}
+            await message.reply_text("Напишите промпт, какое изображение хотите получить.")
+            return True
+
+        if normalized == "редактирование":
+            if not self._ideogram:
+                await message.reply_text(
+                    "❌ Kie.ai API недоступен. Проверьте KIE_API_KEY в настройках.",
+                    reply_markup=get_ideogram_menu(),
+                )
+                return True
+            # Проверяем, есть ли последнее сгенерированное изображение
+            last_image = context.chat_data.get("ideogram_last_generated_image")
+            if last_image:
+                # Используем последнее изображение
+                context.chat_data["ideogram_mode"] = "ideogram_remix"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "image_url": last_image,
+                }
+                await message.reply_text("Напишите промпт, какое изображение хотите получить.")
+            else:
+                # Нужно загрузить изображение
+                context.chat_data["ideogram_mode"] = "ideogram_remix"
+                context.chat_data["ideogram_params"] = {"step": "waiting_image"}
+                await message.reply_text("Загрузите ваше изображение и напишите промпт, как вы хотите его изменить.")
+            return True
+
+        if normalized == "создать ai-персонаж":
+            if not self._ideogram:
+                await message.reply_text(
+                    "❌ Kie.ai API недоступен. Проверьте KIE_API_KEY в настройках.",
+                    reply_markup=get_ideogram_menu(),
+                )
+                return True
+            context.chat_data["ideogram_mode"] = "ideogram_character"
+            context.chat_data["ideogram_params"] = {"step": "waiting_image_prompt"}
+            await message.reply_text("Загрузите изображение человека, для которого хотите создать AI-персонаж. Опишите изображение, которое хотите получить со своим AI-персонажем.")
+            return True
+
+        if normalized == "изменить ai-персонаж":
+            if not self._ideogram:
+                await message.reply_text(
+                    "❌ Kie.ai API недоступен. Проверьте KIE_API_KEY в настройках.",
+                    reply_markup=get_ideogram_menu(),
+                )
+                return True
+            # Проверяем, есть ли последний сгенерированный персонаж
+            last_character = context.chat_data.get("ideogram_last_character_image")
+            if last_character:
+                # Используем последний персонаж
+                context.chat_data["ideogram_mode"] = "ideogram_character_edit"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "character_image_url": last_character,
+                    "reference_image_url": last_character,  # Используем тот же как референс
+                }
+                await message.reply_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+            else:
+                # Нужно загрузить изображения
+                context.chat_data["ideogram_mode"] = "ideogram_character_edit"
+                context.chat_data["ideogram_params"] = {"step": "waiting_character_image"}
+                await message.reply_text(
+                    "• Загрузите вашего AI-персонажа\n"
+                    "• Загрузите референсное изображение для изменения AI-персонажа\n"
+                    "• Опишите итоговое изображение, которое хотите получить."
+                )
+            return True
+
+        if normalized == "ремикс ai-персонажа":
+            if not self._ideogram:
+                await message.reply_text(
+                    "❌ Kie.ai API недоступен. Проверьте KIE_API_KEY в настройках.",
+                    reply_markup=get_ideogram_menu(),
+                )
+                return True
+            # Проверяем, есть ли последний сгенерированный персонаж
+            last_character = context.chat_data.get("ideogram_last_character_image")
+            if last_character:
+                # Используем последний персонаж
+                context.chat_data["ideogram_mode"] = "ideogram_character_remix"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "character_image_url": last_character,
+                    "reference_image_url": last_character,  # Используем тот же как референс
+                }
+                await message.reply_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+            else:
+                # Нужно загрузить изображения
+                context.chat_data["ideogram_mode"] = "ideogram_character_remix"
+                context.chat_data["ideogram_params"] = {"step": "waiting_character_image"}
+                await message.reply_text(
+                    "• Загрузите вашего AI-персонажа\n"
+                    "• Загрузите референсное изображение для изменения AI-персонажа\n"
+                    "• Опишите итоговое изображение, которое хотите получить."
+                )
+            return True
+
         # Обработка кнопок Veo 3.1
         if normalized == "veo 3.1 fast (text-to-video)":
             if not self._veo:
@@ -7969,6 +9862,487 @@ class MessageProcessor:
                     logger.exception("Ошибка при отправке нового сообщения: {}", e2)
             return
 
+        # Обработка callback'ов Ideogram
+        if data.startswith("ideogram_style:"):
+            style = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["style"] = style
+            params["step"] = "image_size"
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбран стиль: {style}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Square", callback_data="ideogram_size:square")],
+                [InlineKeyboardButton("Square HD", callback_data="ideogram_size:square_hd")],
+                [InlineKeyboardButton("Portrait 3:4", callback_data="ideogram_size:portrait_4_3")],
+                [InlineKeyboardButton("Portrait 9:16", callback_data="ideogram_size:portrait_16_9")],
+                [InlineKeyboardButton("Landscape 4:3", callback_data="ideogram_size:landscape_4_3")],
+                [InlineKeyboardButton("Landscape 16:9", callback_data="ideogram_size:landscape_16_9")],
+            ])
+            
+            try:
+                await query.edit_message_text("Выберите формат изображения", reply_markup=keyboard)
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data.startswith("ideogram_size:"):
+            image_size = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["image_size"] = image_size
+            params["step"] = "num_images"
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбран формат: {image_size}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("1", callback_data="ideogram_num:1"),
+                 InlineKeyboardButton("2", callback_data="ideogram_num:2")],
+                [InlineKeyboardButton("3", callback_data="ideogram_num:3"),
+                 InlineKeyboardButton("4", callback_data="ideogram_num:4")],
+            ])
+            
+            try:
+                await query.edit_message_text("Выберите количество изображений", reply_markup=keyboard)
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data.startswith("ideogram_num:"):
+            num_images = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["num_images"] = num_images
+            params["step"] = "negative_prompt_choice"
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбрано изображений: {num_images}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Хочу указать", callback_data="ideogram_negative:yes")],
+                [InlineKeyboardButton("Не буду указывать", callback_data="ideogram_negative:no")],
+            ])
+            
+            try:
+                await query.edit_message_text(
+                    "Если хотите, можете указать, чего не должно быть на изображении",
+                    reply_markup=keyboard
+                )
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data.startswith("ideogram_negative:"):
+            choice = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            
+            if choice == "yes":
+                params["step"] = "negative_prompt"
+                context.chat_data["ideogram_params"] = params
+                try:
+                    await query.answer("Ожидаю описание")
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                try:
+                    await query.edit_message_text("Напишите, чего не должно быть на изображении.")
+                except Exception as e:
+                    logger.exception("Ошибка при редактировании сообщения: {}", e)
+            else:
+                # Пропускаем negative prompt, переходим к генерации
+                context.chat_data["ideogram_params"] = params
+                message = query.message
+                chat = message.chat
+                await self._start_ideogram_text_to_image_generation(chat.id, message, params, context)
+            return
+
+        if data == "ideogram_repeat:yes":
+            # Повторяем генерацию с новым промптом
+            context.chat_data["ideogram_params"] = {"step": "prompt"}
+            try:
+                await query.answer("Ожидаю новый промпт")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text("Напишите промпт, какое изображение хотите получить.")
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_repeat:no":
+            # Возвращаемся в меню Ideogram V3
+            context.chat_data.pop("ideogram_mode", None)
+            context.chat_data.pop("ideogram_params", None)
+            try:
+                await query.answer("Возврат в меню")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text(
+                    "🎨 <b>Ideogram V3</b>\n\n"
+                    "Выбери режим генерации:",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=get_ideogram_menu(),
+                )
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_edit_last":
+            # Переходим к редактированию последнего изображения
+            last_image = context.chat_data.get("ideogram_last_generated_image")
+            if not last_image:
+                try:
+                    await query.answer("Нет сохраненного изображения", show_alert=True)
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                return
+            
+            context.chat_data["ideogram_mode"] = "ideogram_remix"
+            context.chat_data["ideogram_params"] = {
+                "step": "prompt",
+                "image_url": last_image,
+            }
+            try:
+                await query.answer("Ожидаю промпт для редактирования")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text("Напишите промпт, какое изображение хотите получить.")
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        # Callback'и для remix
+        if data.startswith("ideogram_remix_num:"):
+            num_images = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["num_images"] = num_images
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбрано изображений: {num_images}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            message = query.message
+            chat = message.chat
+            await self._start_ideogram_remix_generation(chat.id, message, params, context)
+            return
+
+        if data == "ideogram_remix_new":
+            context.chat_data["ideogram_mode"] = "ideogram_remix"
+            context.chat_data["ideogram_params"] = {"step": "waiting_image"}
+            try:
+                await query.answer("Ожидаю новое изображение")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text("Загрузите ваше изображение и напишите промпт, как вы хотите его изменить.")
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_remix_edit_this":
+            last_image = context.chat_data.get("ideogram_last_generated_image")
+            if last_image:
+                context.chat_data["ideogram_mode"] = "ideogram_remix"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "image_url": last_image,
+                }
+                try:
+                    await query.answer("Ожидаю промпт")
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                try:
+                    await query.edit_message_text("Напишите промпт, какое изображение хотите получить.")
+                except Exception as e:
+                    logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_remix_edit_other":
+            context.chat_data["ideogram_mode"] = "ideogram_remix"
+            context.chat_data["ideogram_params"] = {"step": "waiting_image"}
+            try:
+                await query.answer("Ожидаю новое изображение")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text("Загрузите ваше изображение и напишите промпт, как вы хотите его изменить.")
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_remix_back":
+            context.chat_data.pop("ideogram_mode", None)
+            context.chat_data.pop("ideogram_params", None)
+            try:
+                await query.answer("Возврат в меню")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text(
+                    "🎨 <b>Ideogram V3</b>\n\n"
+                    "Выбери режим генерации:",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=get_ideogram_menu(),
+                )
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        # Callback'и для character
+        if data.startswith("ideogram_char_style:"):
+            style = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["style"] = style
+            params["step"] = "image_size"
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбран стиль: {style}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Square", callback_data="ideogram_char_size:square")],
+                [InlineKeyboardButton("Square HD", callback_data="ideogram_char_size:square_hd")],
+                [InlineKeyboardButton("Portrait 3:4", callback_data="ideogram_char_size:portrait_4_3")],
+                [InlineKeyboardButton("Portrait 9:16", callback_data="ideogram_char_size:portrait_16_9")],
+                [InlineKeyboardButton("Landscape 4:3", callback_data="ideogram_char_size:landscape_4_3")],
+                [InlineKeyboardButton("Landscape 16:9", callback_data="ideogram_char_size:landscape_16_9")],
+            ])
+            
+            try:
+                await query.edit_message_text("Выберите формат изображения", reply_markup=keyboard)
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data.startswith("ideogram_char_size:"):
+            image_size = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["image_size"] = image_size
+            params["step"] = "num_images"
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбран формат: {image_size}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("1", callback_data="ideogram_char_num:1"),
+                 InlineKeyboardButton("2", callback_data="ideogram_char_num:2")],
+                [InlineKeyboardButton("3", callback_data="ideogram_char_num:3"),
+                 InlineKeyboardButton("4", callback_data="ideogram_char_num:4")],
+            ])
+            
+            try:
+                await query.edit_message_text("Выберите количество изображений", reply_markup=keyboard)
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data.startswith("ideogram_char_num:"):
+            num_images = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["num_images"] = num_images
+            params["step"] = "negative_prompt_choice"
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбрано изображений: {num_images}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            keyboard = InlineKeyboardMarkup([
+                [InlineKeyboardButton("Хочу указать", callback_data="ideogram_char_negative:yes")],
+                [InlineKeyboardButton("Не буду указывать", callback_data="ideogram_char_negative:no")],
+            ])
+            
+            try:
+                await query.edit_message_text(
+                    "Если хотите, можете указать, чего не должно быть на изображении",
+                    reply_markup=keyboard
+                )
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data.startswith("ideogram_char_negative:"):
+            choice = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            
+            if choice == "yes":
+                params["step"] = "negative_prompt"
+                context.chat_data["ideogram_params"] = params
+                try:
+                    await query.answer("Ожидаю описание")
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                try:
+                    await query.edit_message_text("Напишите, чего не должно быть на изображении.")
+                except Exception as e:
+                    logger.exception("Ошибка при редактировании сообщения: {}", e)
+            else:
+                context.chat_data["ideogram_params"] = params
+                message = query.message
+                chat = message.chat
+                await self._start_ideogram_character_generation(chat.id, message, params, context)
+            return
+
+        if data == "ideogram_char_new":
+            context.chat_data["ideogram_mode"] = "ideogram_character"
+            context.chat_data["ideogram_params"] = {"step": "waiting_image_prompt"}
+            try:
+                await query.answer("Ожидаю изображение и промпт")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text("Загрузите изображение человека, для которого хотите создать AI-персонаж. Опишите изображение, которое хотите получить со своим AI-персонажем.")
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_char_edit":
+            last_character = context.chat_data.get("ideogram_last_character_image")
+            if last_character:
+                context.chat_data["ideogram_mode"] = "ideogram_character_remix"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "character_image_url": last_character,
+                    "reference_image_url": last_character,
+                }
+                try:
+                    await query.answer("Ожидаю промпт")
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                try:
+                    await query.edit_message_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+                except Exception as e:
+                    logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        # Callback'и для character-edit
+        if data.startswith("ideogram_char_edit_num:"):
+            num_images = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["num_images"] = num_images
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбрано изображений: {num_images}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            message = query.message
+            chat = message.chat
+            await self._start_ideogram_character_edit_generation(chat.id, message, params, context)
+            return
+
+        if data == "ideogram_char_edit_continue":
+            # Повторяем редактирование
+            last_character = context.chat_data.get("ideogram_last_character_image")
+            if last_character:
+                context.chat_data["ideogram_mode"] = "ideogram_character_edit"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "character_image_url": last_character,
+                    "reference_image_url": last_character,
+                }
+                try:
+                    await query.answer("Ожидаю промпт")
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                try:
+                    await query.edit_message_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+                except Exception as e:
+                    logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_char_edit_back":
+            context.chat_data.pop("ideogram_mode", None)
+            context.chat_data.pop("ideogram_params", None)
+            try:
+                await query.answer("Возврат в меню")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text(
+                    "🎨 <b>Ideogram V3</b>\n\n"
+                    "Выбери режим генерации:",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=get_ideogram_menu(),
+                )
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        # Callback'и для character-remix
+        if data.startswith("ideogram_char_remix_num:"):
+            num_images = data.split(":", 1)[1]
+            params = context.chat_data.get("ideogram_params", {})
+            params["num_images"] = num_images
+            context.chat_data["ideogram_params"] = params
+            
+            try:
+                await query.answer(f"Выбрано изображений: {num_images}")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            
+            message = query.message
+            chat = message.chat
+            await self._start_ideogram_character_remix_generation(chat.id, message, params, context)
+            return
+
+        if data == "ideogram_char_remix_continue":
+            # Повторяем ремикс
+            last_character = context.chat_data.get("ideogram_last_character_image")
+            if last_character:
+                context.chat_data["ideogram_mode"] = "ideogram_character_remix"
+                context.chat_data["ideogram_params"] = {
+                    "step": "prompt",
+                    "character_image_url": last_character,
+                    "reference_image_url": last_character,
+                }
+                try:
+                    await query.answer("Ожидаю промпт")
+                except Exception as e:
+                    logger.exception("Ошибка при ответе на callback: {}", e)
+                try:
+                    await query.edit_message_text("Напишите промпт, какое изображение с вашим AI-персонажем хотите получить.")
+                except Exception as e:
+                    logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
+        if data == "ideogram_char_remix_back":
+            context.chat_data.pop("ideogram_mode", None)
+            context.chat_data.pop("ideogram_params", None)
+            try:
+                await query.answer("Возврат в меню")
+            except Exception as e:
+                logger.exception("Ошибка при ответе на callback: {}", e)
+            try:
+                await query.edit_message_text(
+                    "🎨 <b>Ideogram V3</b>\n\n"
+                    "Выбери режим генерации:",
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=get_ideogram_menu(),
+                )
+            except Exception as e:
+                logger.exception("Ошибка при редактировании сообщения: {}", e)
+            return
+
         # Обрабатываем callback'и для проверки статуса
         if data.startswith("grok_status:"):
             prediction_id = data.split(":", 1)[1]
@@ -8460,6 +10834,77 @@ class MessageProcessor:
                 web_page_urls.append(url)
         
         return media_urls, web_page_urls
+
+    def _get_suno_upload_cover_next_step(self, context: ContextTypes.DEFAULT_TYPE) -> tuple[str, str]:
+        """
+        Определяет следующий шаг для режима Upload And Cover.
+        
+        Returns:
+            tuple: (step_name, step_message) - название шага и сообщение для пользователя
+        """
+        audio_url = context.chat_data.get("suno_upload_cover_audio_url")
+        model = context.chat_data.get("suno_upload_cover_model")
+        style = context.chat_data.get("suno_upload_cover_style")
+        title = context.chat_data.get("suno_upload_cover_title")
+        instrumental = context.chat_data.get("suno_upload_cover_instrumental", False)
+        text = context.chat_data.get("suno_upload_cover_text")
+        
+        # Шаг 1: Аудио файл
+        if not audio_url:
+            return (
+                "audio",
+                "<b>Шаг 1: Загрузите аудио файл</b>\n\n"
+                "Отправьте аудио файл (не более 8 минут)."
+            )
+        
+        # Шаг 2: Модель
+        if not model:
+            return (
+                "model",
+                "<b>Шаг 2: Выберите модель</b>\n\n"
+                "Введите название модели:\n"
+                "• V3_5\n"
+                "• V4\n"
+                "• V4_5\n"
+                "• V4_5PLUS\n"
+                "• V5"
+            )
+        
+        # Шаг 3: Стили
+        if not style:
+            return (
+                "style",
+                "<b>Шаг 3: Укажите музыкальные стили</b>\n\n"
+                "Введите стили музыки для кавера (например: Jazz, Classical, Electronic, Pop, Rock, Hip-hop)."
+            )
+        
+        # Шаг 4: Название
+        if not title:
+            return (
+                "title",
+                "<b>Шаг 4: Введите название кавера</b>\n\n"
+                "Напишите название для вашего кавера."
+            )
+        
+        # Шаг 5: Текст или Instrumental
+        if not instrumental and not text:
+            return (
+                "text_or_instrumental",
+                "<b>Шаг 5: Текст или инструментальная версия</b>\n\n"
+                "Выберите один из вариантов:\n"
+                "• Введите текст песни (если нужна версия с вокалом)\n"
+                "• Или напишите \"instrumental\" (если нужна инструментальная версия без слов)"
+            )
+        
+        # Все обязательные параметры заполнены
+        return (
+            "ready",
+            "<b>✅ Все обязательные параметры заполнены!</b>\n\n"
+            "Вы можете дополнительно настроить:\n"
+            "• Вокал (мужской/женский) - напишите \"вокал\"\n"
+            "• Исключить стили - напишите \"исключить стили\"\n\n"
+            "Или просто отправьте любое сообщение, чтобы запустить создание кавера с текущими параметрами."
+        )
 
     async def _get_telegram_file_url(self, file_id: str, context: ContextTypes.DEFAULT_TYPE) -> str | None:
         """
